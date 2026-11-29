@@ -95,7 +95,12 @@
    "before_records": false
   },
   "skill-skinning-300": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Silas Moonwhisper"
+   ],
+   "at": 1795918893692,
+   "before_records": false
   },
   "skill-cooking-150": {
    "state": "claimed",
@@ -203,7 +208,12 @@
    "state": "open"
   },
   "horde-100": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Imperiel Thornblade"
+   ],
+   "at": 1795918893692,
+   "before_records": false
   },
   "food-500": {
    "state": "claimed",
