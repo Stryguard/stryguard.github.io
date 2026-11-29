@@ -148,7 +148,12 @@
    "before_records": true
   },
   "skill-fishing-300": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Crimson Cassius"
+   ],
+   "at": 1795980488119,
+   "before_records": false
   },
   "skill-firstaid-150": {
    "state": "claimed",
