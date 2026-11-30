@@ -173,7 +173,12 @@
    "before_records": false
   },
   "skill-firstaid-300": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Old Iron"
+   ],
+   "at": 1796004287694,
+   "before_records": false
   },
   "deaths-100": {
    "state": "claimed",
@@ -379,7 +384,12 @@
    "before_records": false
   },
   "hk-1000": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Imperiel Thornblade"
+   ],
+   "at": 1796004287694,
+   "before_records": false
   },
   "dungeons-50": {
    "state": "claimed",
