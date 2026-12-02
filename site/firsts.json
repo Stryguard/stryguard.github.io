@@ -313,7 +313,12 @@
    "before_records": false
   },
   "flights-250": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Crimson Cassius"
+   ],
+   "at": 1796233167408,
+   "before_records": false
   },
   "hearth-50": {
    "state": "claimed",
