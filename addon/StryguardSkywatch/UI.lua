@@ -147,6 +147,9 @@ local function Overlay(cover, level)
         o:SetAllPoints(board)
         o.w = BW
     end
+    -- Overlays sit in a higher strata than the board, so towers, foes and effects
+    -- can never draw through them, whatever frame levels the client hands out.
+    o:SetFrameStrata("DIALOG")
     o:SetFrameLevel(f:GetFrameLevel() + (level or 20))
     Flat(o, 0.05, 0.04, 0.03, 0.94)
     o:EnableMouse(true)
@@ -1736,7 +1739,12 @@ local function Build()
     flash = Tex(fxLayer, "OVERLAY", 1, 0.1, 0.05, 1)
     flash:SetAllPoints(board)
     flash:SetAlpha(0)
-    toastText = fxLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    -- Toasts float above the overlays too, so messages from the menus stay readable.
+    local toastLayer = CreateFrame("Frame", nil, f)
+    toastLayer:SetAllPoints(board)
+    toastLayer:SetFrameStrata("DIALOG")
+    toastLayer:SetFrameLevel(f:GetFrameLevel() + 60)
+    toastText = toastLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     toastText:SetPoint("TOP", board, "TOP", 0, -8)
     toastText:SetWidth(BW - 20)
     toastText:SetAlpha(0)
