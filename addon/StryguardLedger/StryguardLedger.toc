@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Stryguard Auction Ledger
+## Notes: Pops up when an auction sells, and keeps count of the gold waiting in your mailbox. /ledger to open.
+## Author: Stryguard
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_Coin_02
+## SavedVariablesPerCharacter: LedgerDB
+
+Ledger.lua
