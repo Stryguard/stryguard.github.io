@@ -1,6 +1,9 @@
 # Fetches fresh guild data from Blizzard and publishes the site to GitHub Pages.
-# Runs every hour, whenever main changes (e.g. someone edits site/guild.json),
-# and on demand from the Actions tab ("Run workflow").
+# Runs about every 30 minutes: each run waits, then starts the next one (the "next" job).
+# GitHub only runs the hourly schedule a few times a day, so the schedule is just a backup
+# that restarts the chain if it ever stops. Also runs whenever main changes (e.g. someone
+# edits site/guild.json) and on demand from the Actions tab ("Run workflow").
+# To stop the chain: cancel the running "Update site" run in the Actions tab.
 name: Update site
 
 on:
@@ -15,14 +18,13 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:      # one fetch at a time, so firsts/history commits never race
+      group: fetch
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
 
@@ -55,9 +57,40 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Waits ~25 minutes, then starts the next run. Only the newest run carries the chain on:
+  # if a newer run exists (a push, the backup schedule, a manual run), this one stops,
+  # so there is never more than one chain. Runs even if this update failed, so one bad
+  # fetch doesn't stop updates; skipped when the run is cancelled.
+  next:
+    needs: deploy
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      actions: write   # to start the next run
+    steps:
+      - name: Wait, then start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          sleep 1500
+          newer=$(gh api "repos/$REPO/actions/workflows/update.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.id > $RUN_ID)] | length")
+          if [ "$newer" = "0" ]; then
+            gh workflow run update.yml --repo "$REPO" --ref main
+            echo "Started the next run."
+          else
+            echo "A newer run exists ($newer); it carries the chain on."
+          fi

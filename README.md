@@ -9,12 +9,12 @@ who the Horde loves to kill, which bosses we have humbled, and more.
 ## How it works
 
 ```
-GitHub Actions (every hour)          GitHub Pages
+GitHub Actions (every ~30 min)       GitHub Pages
   fetch_roster.py  ──► site/data/  ──► site/index.html loads the data when you open it
   (Blizzard API, secret stays on GitHub)
 ```
 
-- `.github/workflows/update.yml` runs every hour, on every push to `main`, and on demand
+- `.github/workflows/update.yml` runs about every 30 minutes, on every push to `main`, and on demand
   (Actions tab → *Update site* → *Run workflow*). It fetches the guild from Blizzard and publishes `site/`.
 - `site/index.html` is the whole website: one self-contained page.
 - `site/guild.json` holds what the API doesn't know. **Edit it on GitHub** (open the file, pencil icon, commit)
@@ -25,11 +25,11 @@ GitHub Actions (every hour)          GitHub Pages
     New characters appear on the site automatically; add them here only to set these fields.
 - `site/milestones.json` lists the odd milestones (first to die 100 times, first to 10 hugs, ...). Add your own;
   each needs a unique `id`.
-- `site/firsts.json` is the ledger of who claimed each milestone first. The hourly job updates and commits it
+- `site/firsts.json` is the ledger of who claimed each milestone first. The update job updates and commits it
   whenever someone crosses a line; don't edit it by hand unless you're correcting a mistake.
   Achievement firsts (levels, crafts, exploration, dungeons) need no ledger: the Armory dates them exactly.
 - `site/history.json` keeps one snapshot of everyone a day (the last 15 days). It feeds the levelling race,
-  stolen crowns, the week's boss kills and the Town Crier, which comes out every Sunday from 22 November 2026. The hourly job adds
+  stolen crowns, the week's boss kills and the Town Crier, which comes out every Sunday from 22 November 2026. The update job adds
   the day's snapshot on its first run after midnight (UTC) and commits it.
 - `fetch_roster.py` is the data script. Python 3.8+, standard library only.
 
