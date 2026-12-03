@@ -209,7 +209,12 @@
    "before_records": true
   },
   "falls-10": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Old Iron"
+   ],
+   "at": 1796313120112,
+   "before_records": false
   },
   "drowned-5": {
    "state": "open"
