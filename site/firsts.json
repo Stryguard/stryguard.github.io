@@ -261,7 +261,12 @@
    "before_records": true
   },
   "critters-250": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Arektanel Briskfarer"
+   ],
+   "at": 1796267122140,
+   "before_records": false
   },
   "critters-500": {
    "state": "open"
