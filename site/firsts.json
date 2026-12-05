@@ -70,7 +70,12 @@
    "before_records": false
   },
   "skill-herbalism-300": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Leandros Bloodshot"
+   ],
+   "at": 1796439272273,
+   "before_records": false
   },
   "skill-skinning-150": {
    "state": "claimed",
