@@ -43,6 +43,7 @@ import base64
 import getpass
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -207,18 +208,86 @@ def professions(data):
 
 
 def recipes(data):
-    """Known recipe names per profession, e.g. {"Tailoring": ["Bolt of Linen Cloth", ...]}."""
-    out = {}
+    """Known recipe IDs per profession ({"Tailoring": [2359, ...]}), plus the
+    (profession id, skill tier id) pairs they come from and each recipe's name."""
+    out, tiers, names = {}, set(), {}
     if not isinstance(data, dict):
-        return out
+        return out, tiers, names
     for group in ("primaries", "secondaries"):
         for entry in data.get(group) or []:
             name = text(entry.get("profession"))
-            known = {text(r) for t in entry.get("tiers") or [] for r in t.get("known_recipes") or []}
-            known.discard(""); known.discard(name)  # Fishing "knows" Fishing
+            prof_id = (entry.get("profession") or {}).get("id")
+            known = set()
+            for t in entry.get("tiers") or []:
+                tier_id = (t.get("tier") or {}).get("id")
+                if isinstance(prof_id, int) and isinstance(tier_id, int):
+                    tiers.add((prof_id, tier_id))
+                for r in t.get("known_recipes") or []:
+                    rid, rname = r.get("id"), text(r)
+                    if isinstance(rid, int) and rname and rname != name:  # Fishing "knows" Fishing
+                        known.add(rid)
+                        names[rid] = rname
             if name and known:
                 out[name] = sorted(known)
-    return out
+    return out, tiers, names
+
+
+RECIPE_ITEM = re.compile(r"^(Pattern|Plans|Recipe|Formula|Schematic|Manual): (.+)$")
+
+
+def taught_by_items(api):
+    """Names of recipes taught by a recipe item (patterns, plans, formulas ...) rather than a trainer.
+    The item search returns at most 1000 results, so it walks the item IDs in steps."""
+    taught, start = set(), 0
+    while True:
+        q = urllib.parse.urlencode({"namespace": f"static-forever-{api.region}", "locale": api.locale,
+                                    "item_class.id": 9, "id": f"[{start},]", "orderby": "id", "_pageSize": 1000})
+        req = urllib.request.Request(f"https://{api.region}.api.blizzard.com/data/wow/search/item?{q}",
+                                     headers={"Authorization": "Bearer " + api.token})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                results = json.load(r).get("results") or []
+        except (urllib.error.URLError, ValueError):
+            break
+        for it in results:
+            name = (it.get("data") or {}).get("name")
+            m = RECIPE_ITEM.match((name.get(api.locale) or "") if isinstance(name, dict) else text(name))
+            if m:
+                taught.add(m.group(2).strip().lower())
+        if len(results) < 1000:
+            break
+        start = max((it.get("data") or {}).get("id", 0) for it in results) + 1
+    return taught
+
+
+def recipe_book(api, tiers, prof_of, names):
+    """What each known recipe makes and takes, its category in the profession window,
+    and whether it's learned from a recipe item. Static data, fetched in parallel."""
+    category = {}
+    for prof_id, tier_id in sorted(tiers):
+        tier = api.get(f"/data/wow/profession/{prof_id}/skill-tier/{tier_id}", namespace="static", strict=False) or {}
+        for cat in tier.get("categories") or []:
+            for r in cat.get("recipes") or []:
+                if isinstance(r.get("id"), int):
+                    category.setdefault(r["id"], text(cat))
+    ids = sorted(prof_of)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        details = dict(zip(ids, pool.map(lambda i: api.get(f"/data/wow/recipe/{i}", namespace="static", strict=False), ids)))
+    taught = taught_by_items(api)
+    book = {}
+    for i in ids:
+        d = details.get(i) or {}
+        made = d.get("crafted_quantity") or {}
+        makes = made.get("value") or made.get("minimum") or 1
+        item = text(d.get("crafted_item") or d.get("alliance_crafted_item") or d.get("horde_crafted_item"))
+        name = text(d) or names.get(i, "")
+        book[str(i)] = {
+            "name": name, "item": item if item != name else "", "prof": prof_of[i], "cat": category.get(i, ""),
+            "makes": int(makes) if float(makes).is_integer() else makes,
+            "reagents": [[text(x.get("reagent")), x.get("quantity")] for x in d.get("reagents") or [] if text(x.get("reagent"))],
+            "learned": name.lower() in taught or (item or "").lower() in taught,
+        }
+    return book
 
 
 def slugify(*parts):
@@ -277,6 +346,56 @@ def fun_statistics(data):
     if isinstance(data, dict):
         walk(data.get("categories"))
     return stats, details, bosses
+
+
+# Achievement categories whose criteria are dungeon clears (Spelunker) and raid bosses (Conqueror).
+INSTANCE_CATEGORIES = (15593, 15594)
+
+
+def instance_criteria(api):
+    """Map achievement criteria IDs to what they count: ("dungeon", "The Deadmines") for the
+    Spelunker achievements, ("raid", "Bandalar") for the raid ones. Static data, ~15 requests."""
+    crit = {}
+    for cat_id in INSTANCE_CATEGORIES:
+        cat = api.get(f"/data/wow/achievement-category/{cat_id}", namespace="static", strict=False) or {}
+        kind = "raid" if cat_id == 15594 else "dungeon"
+        for a in cat.get("achievements") or []:
+            d = api.get(f"/data/wow/achievement/{a.get('id')}", namespace="static", strict=False) or {}
+            top = d.get("criteria") or {}
+            children = top.get("child_criteria") or []
+            if not children and top.get("id"):
+                # One-boss raids ("Kill Onyxia") have a single criterion and no children.
+                desc = text(top.get("description"))
+                children = [{"id": top["id"], "description": desc[5:] if desc.startswith("Kill ") else desc}]
+            for c in children:
+                name = text(c.get("description"))
+                if isinstance(c.get("id"), int) and name:
+                    crit[c["id"]] = (kind, name)
+    return crit
+
+
+def instance_progress(achievements, crit):
+    """Per character: dungeon clears and raid boss kills from achievement criteria progress.
+    {"dungeons": {"The Deadmines": 3}, "raids": {"Bandalar": 1}}"""
+    out = {"dungeons": {}, "raids": {}}
+    if not isinstance(achievements, dict) or not crit:
+        return out
+
+    def walk(c):
+        kind_name = crit.get(c.get("id"))
+        n = c.get("amount")
+        n = number(n) if isinstance(n, (int, float)) and n > 0 else (1 if c.get("is_completed") else 0)
+        if kind_name and n:
+            kind, name = kind_name
+            group = out["dungeons" if kind == "dungeon" else "raids"]
+            group[name] = max(n, group.get(name, 0))
+        for child in c.get("child_criteria") or []:
+            walk(child)
+
+    for a in achievements.get("achievements") or []:
+        if isinstance(a.get("criteria"), dict):
+            walk(a["criteria"])
+    return out
 
 
 def fun_data(answers):
@@ -545,6 +664,8 @@ def main():
 
     debug = {"roster_first_member": roster["members"][0]} if DEBUG else None
     members = []
+    recipe_tiers, recipe_names, recipe_prof = set(), {}, {}
+    clear_criteria = instance_criteria(api) if FETCH_DETAILS and FETCH_FUN else {}
     total = len(roster["members"])
     for n, m in enumerate(roster["members"], 1):
         c = m.get("character") or {}
@@ -578,7 +699,12 @@ def main():
             prof_data = api.get(base + "/professions")
             pvp = api.get(base + "/pvp-summary")
             rec["professions"] = professions(prof_data)
-            rec["recipes"] = recipes(prof_data)
+            rec["recipes"], tiers, names = recipes(prof_data)
+            recipe_tiers |= tiers
+            recipe_names.update(names)
+            for prof, ids in rec["recipes"].items():
+                for i in ids:
+                    recipe_prof.setdefault(i, prof)
             rec["honorable_kills"] = find_key(pvp, "honorable_kills")
             if FETCH_FUN:
                 # A missing fun answer shouldn't stop the whole run, so these aren't strict.
@@ -586,6 +712,7 @@ def main():
                     answers = dict(zip([k for k, _ in FUN_PATHS],
                                        pool.map(lambda kp: api.get(base + kp[1], strict=False), FUN_PATHS)))
                 rec["fun"] = fun_data(answers)
+                rec["fun"]["clears"] = instance_progress(answers.get("achievements"), clear_criteria)
             if debug is not None and n == 1:
                 debug.update({"profile": profile, "professions": prof_data, "pvp_summary": pvp})
                 if FETCH_FUN:
@@ -603,6 +730,9 @@ def main():
         lines.append(", ".join(f for f in fields if f))
 
     catalog = achievement_catalog(api) if FETCH_FUN else []
+    book = recipe_book(api, recipe_tiers, recipe_prof, recipe_names) if recipe_prof else {}
+    if book:
+        log(f"Recipe book: {len(book)} recipes, {sum(b['learned'] for b in book.values())} learned from recipe items.")
     ledger_path, milestones_path = arg_value("--ledger"), arg_value("--milestones")
     if ledger_path and milestones_path and FETCH_FUN:
         update_ledger(members, ledger_path, milestones_path)
@@ -614,7 +744,7 @@ def main():
         f.write("\n".join(lines) + "\n")
     with open(os.path.join(OUT, "stryguard-roster.json"), "w", encoding="utf-8") as f:
         json.dump({"guild": GUILD, "region": region, "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                   "achievement_catalog": catalog, "members": members}, f, ensure_ascii=False, indent=2)
+                   "achievement_catalog": catalog, "recipe_book": book, "members": members}, f, ensure_ascii=False, indent=2)
     if debug is not None:
         with open(os.path.join(OUT, "stryguard-debug.json"), "w", encoding="utf-8") as f:
             json.dump(debug, f, ensure_ascii=False, indent=2)

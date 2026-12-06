@@ -26,7 +26,8 @@ The user runs the guild.
 - **Design:** "Codex" look (parchment + oxblood, Cormorant Garamond / Alegreya / Grenze Gotisch).
   Full-width rows in reading order on desktop, single column on phone, low clutter, no boxes in
   boxes. Light and dark themes.
-- Commit or push only when asked.
+- Commit or push only when asked. Exception: when the user asks for a new feature, commit and push it
+  once it is built and checked (pull --rebase first).
 
 ## Layout
 
@@ -57,8 +58,15 @@ addon/                     WoW addons (committed; not deployed): StryguardSkywat
   slugs are URL-encoded (Aulë, Bjørnson work).
 - Per member ~12 requests; full run ~40 s. The `fun` object holds statistics (falls, drownings,
   hugs, food...), boss kills, deeds (achievements), pets, mounts, reputations, looks, gear names,
-  known recipes per profession (`recipes`, top-level on each member, not in `fun`),
+  known recipe IDs per profession (`recipes`, top-level on each member, not in `fun`),
   titles, portrait URLs.
+- Boss kills: the Armory only has "X kills (Dungeon)" statistics for a few bosses (mostly last bosses);
+  `/encounters/*` and the journal API are empty on Forever. `fun.clears` = dungeon clears + raid boss kills
+  from the Spelunker (cat 15593) / Conqueror (cat 15594) achievement criteria. Those are ACCOUNT-WIDE: the
+  site drops a character's clears if they include a place >5 levels above them or copy a higher character.
+- Top-level `recipe_book` {recipe id: name, item, prof, cat, makes, reagents, learned}: ~630 static
+  `/data/wow/recipe/{id}` calls (8 threads) + skill-tier categories + an item search of recipe items
+  (`item_class.id=9`, paged by id; "learned" = a Pattern:/Plans:/Formula:/... item teaches it). Adds ~25 s.
 - Flags: `--out DIR`, `--no-fun`, `--debug`, `--probe "Name"`, `--ledger FILE`,
   `--milestones FILE`, `--history FILE`.
 - Local run:
@@ -75,9 +83,11 @@ addon/                     WoW addons (committed; not deployed): StryguardSkywat
 Nav tabs over these `<section>`s: `oddities` (hall of oddities / awards with crowns), `crier`
 (Town Crier weekly edition, Sundays from 22 Nov 2026), `firsts` (guild firsts: milestones +
 Armory-dated achievements), `race` (levelling race, incl. Total XP view), `makeup`, `totals`,
-`deeds` (recent achievements feed), `boards`, `trophies` (OSRS-style boss kill counts per boss and
-per character), `friends` (pets/mounts), `workshop` (who knows each recipe, from the professions
-`known_recipes`; search + profession filter), `roster` (sortable, member card dialog, `#hash` deep
+`deeds` (recent achievements feed), `boards`, `trophies` ("most kills of a single boss" top 10 +
+a lookup of every dungeon/raid and boss: `DUNGEONS`/`RAIDS` constants, from the ForeverDungeonJournal addon
+and the Spelunker/Conqueror achievements), `friends` (pets/mounts), `workshop` (profession tabs; "learned from recipes" before
+"from the trainer", split by the game's categories; click an item for a recipe window with crafters and
+reagents, `#recipe/<id>` deep links; search covers items, reagents, crafters), `roster` (sortable, member card dialog, `#hash` deep
 links). Extras: secret Norwegian mode (`toggleNorsk`), theme picker, snowfall/party toasts.
 
 Entry points: `load()` -> `buildMembers(roster, guild)` -> `render()` calls each `renderX()`.
