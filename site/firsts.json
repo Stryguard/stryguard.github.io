@@ -279,7 +279,12 @@
    "before_records": false
   },
   "critters-500": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Silas Moonwhisper"
+   ],
+   "at": 1796576900436,
+   "before_records": false
   },
   "creatures-10000": {
    "state": "claimed",
