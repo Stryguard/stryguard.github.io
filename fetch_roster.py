@@ -206,6 +206,21 @@ def professions(data):
     return out
 
 
+def recipes(data):
+    """Known recipe names per profession, e.g. {"Tailoring": ["Bolt of Linen Cloth", ...]}."""
+    out = {}
+    if not isinstance(data, dict):
+        return out
+    for group in ("primaries", "secondaries"):
+        for entry in data.get(group) or []:
+            name = text(entry.get("profession"))
+            known = {text(r) for t in entry.get("tiers") or [] for r in t.get("known_recipes") or []}
+            known.discard(""); known.discard(name)  # Fishing "knows" Fishing
+            if name and known:
+                out[name] = sorted(known)
+    return out
+
+
 def slugify(*parts):
     return "-".join(p.strip().lower().replace(" ", "-").replace("'", "") for p in parts if p and p.strip())
 
@@ -544,7 +559,7 @@ def main():
             "level": c.get("level"),
             "rank": RANK_NAMES.get(m.get("rank"), ""),
             "rank_number": m.get("rank"),
-            "professions": [], "honorable_kills": None,
+            "professions": [], "recipes": {}, "honorable_kills": None,
             "id": c.get("id"), "slug": slug, "last_login": None,
         }
         if FETCH_DETAILS and slug:
@@ -563,6 +578,7 @@ def main():
             prof_data = api.get(base + "/professions")
             pvp = api.get(base + "/pvp-summary")
             rec["professions"] = professions(prof_data)
+            rec["recipes"] = recipes(prof_data)
             rec["honorable_kills"] = find_key(pvp, "honorable_kills")
             if FETCH_FUN:
                 # A missing fun answer shouldn't stop the whole run, so these aren't strict.

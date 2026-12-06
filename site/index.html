@@ -453,6 +453,14 @@ dialog::backdrop { background: rgba(8, 11, 18, .6); -webkit-backdrop-filter: blu
 .chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .chips li { border: 1px solid var(--rule); border-radius: 999px; padding: 3px 12px; font-size: 16px; background: var(--surface-2); }
 .chips li .k { color: var(--muted); }
+.recipes { list-style: none; margin: 0; padding: 0; }
+.recipes li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.recipes li:last-child { border-bottom: 0; }
+.recipes .makers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; font-size: 16px; }
+.recipes .makers .k { color: var(--muted); }
+.panel > h3 .k { color: var(--muted); font-weight: 400; }
+.recipes .more-makers { border: 0; background: none; padding: 0; font: inherit; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.show-all { margin-top: 10px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface-2); cursor: pointer; font: inherit; }
 .gear { list-style: none; margin: 0; padding: 0; columns: 2 220px; column-gap: 24px; font-size: 16px; }
 .gear li { break-inside: avoid; padding: 3px 0; border-bottom: 1px dotted var(--rule); }
 .gear .slot { color: var(--muted); font-size: 14px; display: inline-block; min-width: 76px; }
@@ -697,6 +705,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     <a href="#deeds">Deeds</a>
     <a href="#trophies">Kill counts</a>
     <a href="#friends">Friends</a>
+    <a href="#workshop">Workshop</a>
     <a href="#roster">Roster</a>
     </div>
     <span class="live" id="live"></span>
@@ -778,6 +787,16 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
       <div class="panel"><h3>The stables</h3><div id="mount-board"></div></div>
       <div class="panel"><h3>The menagerie</h3><div id="pet-board"></div></div>
     </div>
+  </section>
+
+  <section id="workshop" aria-labelledby="workshop-h" hidden>
+    <h2 id="workshop-h">The guild workshop</h2>
+    <p class="lede" id="workshop-lede"></p>
+    <div class="toolbar">
+      <input type="search" id="wq" placeholder="Search recipes or crafters" aria-label="Search recipes or crafters">
+      <select id="w-prof" aria-label="Filter by profession"><option value="">All professions</option></select>
+    </div>
+    <div id="workshop-body"></div>
   </section>
 
   <section id="roster" aria-labelledby="roster-h" hidden>
@@ -887,6 +906,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     members: [], guild: {}, fetchedAt: null, faction: "", enemy: "Horde",
     catalog: [], milestones: {}, ledger: {}, history: {}, crowns: [], firstsLog: [],
     sort: { key: "level", dir: "desc" },
+    workshop: { q: "", prof: "", open: new Set(), openRecipe: new Set() },
     filter: { q: "", cls: "", role: "", mainsOnly: false }
   };
 
@@ -906,7 +926,8 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
         first: r.first, last: r.last, race: r.race, cls: r["class"], level: r.level,
         rankNumber: typeof r.rank_number === "number" ? r.rank_number : 99,
         hks: r.honorable_kills, lastLogin: r.last_login, fun: r.fun || null, xp: r.experience,
-        profs: (r.professions || []).filter(p => Array.isArray(p) && p[0]).map(([name, skill]) => ({ name, skill: num(skill) }))
+        profs: (r.professions || []).filter(p => Array.isArray(p) && p[0]).map(([name, skill]) => ({ name, skill: num(skill) })),
+        recipes: r.recipes && typeof r.recipes === "object" ? r.recipes : {}
       };
       m.rank = str(ranks[String(m.rankNumber)]) || (m.rankNumber === 0 ? "Guild Master" : m.rankNumber === 99 ? "" : "Rank " + m.rankNumber);
       const x = extra[fullName(m).toLowerCase()] || {};
@@ -951,7 +972,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     byName.clear(); state.members.forEach(m => byName.set(fullName(m).toLowerCase(), m));
     state.crowns = crownHistory();
     renderAwards(); renderFirsts(); renderCrier(); renderRace(); renderTotals(); renderDeeds();
-    renderTrophies(); renderFriends(); renderMakeup(); renderBoards(); renderRoster(); renderFooter();
+    renderTrophies(); renderFriends(); renderWorkshop(); renderMakeup(); renderBoards(); renderRoster(); renderFooter();
     if (isNorsk()) translate(true);
   }
 
@@ -2006,6 +2027,73 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   ];
   const primaryProfs = m => m.profs.filter(p => PRIMARY_PROFS.includes(p.name));
 
+  /* ---------- Workshop: who can make what ---------- */
+  // One entry per profession and recipe, with everyone who knows it (highest skill first).
+  function recipeBook() {
+    const book = new Map();
+    state.members.forEach(m => Object.entries(m.recipes).forEach(([prof, names]) => {
+      if (!Array.isArray(names)) return;
+      const skill = (m.profs.find(p => p.name === prof) || {}).skill || 0;
+      let list = book.get(prof);
+      if (!list) book.set(prof, list = new Map());
+      names.forEach(n => {
+        n = str(n); if (!n) return;
+        if (!list.has(n)) list.set(n, []);
+        list.get(n).push({ m, skill });
+      });
+    }));
+    return [...book.entries()].map(([prof, list]) => ({
+      prof,
+      recipes: [...list.entries()].map(([name, makers]) => ({ name,
+        makers: makers.sort((a, b) => b.skill - a.skill || fullName(a.m).localeCompare(fullName(b.m))) }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+    })).sort((a, b) => a.prof.localeCompare(b.prof));
+  }
+
+  const WORKSHOP_SHOWN = 12, MAKERS_SHOWN = 3;
+  function renderWorkshop() {
+    const book = recipeBook(), w = state.workshop, q = w.q.trim().toLowerCase();
+    const sel = $("w-prof");
+    sel.replaceChildren(h("option", { value: "" }, "All professions"), ...book.map(b => h("option", { value: b.prof }, b.prof)));
+    if (!book.some(b => b.prof === w.prof)) w.prof = "";
+    sel.value = w.prof;
+    const total = book.reduce((t, b) => t + b.recipes.length, 0);
+    const crafters = new Set(book.flatMap(b => b.recipes.flatMap(r => r.makers.map(x => x.m)))).size;
+    $("workshop-lede").textContent = total
+      ? "Between us we know " + plural(total, "recipe", "recipes") + ", spread over " + plural(crafters, "crafter", "crafters") +
+        ". Look up what you need and see who can make it. Recipes come from the Armory, so new ones show up after the crafter logs out."
+      : "No recipes yet: the Armory hasn’t told us what anyone can make.";
+    const box = $("workshop-body"); box.replaceChildren();
+    if (!total) return;
+    const panels = [];
+    book.filter(b => !w.prof || b.prof === w.prof).forEach(b => {
+      const hits = b.recipes.filter(r => !q || r.name.toLowerCase().includes(q) || r.makers.some(x => fullName(x.m).toLowerCase().includes(q)));
+      if (!hits.length) return;
+      const all = q || w.prof || w.open.has(b.prof);
+      const shown = all ? hits : hits.slice(0, WORKSHOP_SHOWN);
+      const panel = h("div", { class: "panel" },
+        h("h3", null, b.prof, h("span", { class: "k", text: " · " + (hits.length === b.recipes.length ? fmt.format(hits.length) : hits.length + " of " + b.recipes.length) })),
+        h("ul", { class: "recipes" }, shown.map(r => {
+          // Everyday recipes are known by half the guild: show the best few unless asked for more.
+          const key = b.prof + "|" + r.name;
+          const named = q && r.makers.some(x => fullName(x.m).toLowerCase().includes(q));
+          const few = named || w.openRecipe.has(key) ? r.makers : r.makers.slice(0, MAKERS_SHOWN);
+          const rest = r.makers.length - few.length;
+          return h("li", null,
+            h("span", { text: r.name }),
+            h("span", { class: "makers" }, few.map(x => h("span", null, swatch(x.m.cls), " ", nameButton(x.m),
+              x.skill ? h("span", { class: "k", text: " " + x.skill }) : null)),
+              rest ? h("button", { class: "more-makers", type: "button", title: r.makers.slice(few.length).map(x => fullName(x.m)).join(", "),
+                onclick: () => { w.openRecipe.add(key); renderWorkshop(); } }, "+" + rest + " more") : null));
+        })));
+      if (shown.length < hits.length) panel.append(h("button", { class: "show-all", type: "button",
+        onclick: () => { w.open.add(b.prof); renderWorkshop(); } }, "Show all " + fmt.format(hits.length)));
+      panels.push(panel);
+    });
+    box.append(panels.length ? h("div", { class: "grid-2" }, panels)
+      : h("p", { class: "empty-note", text: "Nobody in the guild knows a recipe like that yet." }));
+  }
+
   function renderRoster() {
     const all = state.members;
     const f = state.filter, q = f.q.trim().toLowerCase();
@@ -2172,7 +2260,10 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     const profs = m.profs.filter(p => p.skill);
     if (profs.length) {
       const ul = h("ul", { class: "chips" });
-      profs.forEach(p => ul.append(h("li", null, p.name, h("span", { class: "k", text: " · " + p.skill }))));
+      profs.forEach(p => {
+        const known = Array.isArray(m.recipes[p.name]) ? m.recipes[p.name].length : 0;
+        ul.append(h("li", null, p.name, h("span", { class: "k", text: " · " + p.skill + (known ? " · " + plural(known, "recipe", "recipes") : "") })));
+      });
       section("Crafts", ul);
     }
 
@@ -2194,6 +2285,8 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   ROLES.forEach(r => $("f-role").append(h("option", { value: r }, r)));
   $("f-role").append(h("option", { value: "none" }, "No role set"));
   $("q").addEventListener("input", e => { state.filter.q = e.target.value; renderRoster(); });
+  $("wq").addEventListener("input", e => { state.workshop.q = e.target.value; renderWorkshop(); });
+  $("w-prof").addEventListener("change", e => { state.workshop.prof = e.target.value; renderWorkshop(); });
   $("f-class").addEventListener("change", e => { state.filter.cls = e.target.value; renderRoster(); });
   $("f-role").addEventListener("change", e => { state.filter.role = e.target.value; renderRoster(); });
   $("f-mains").addEventListener("change", e => { state.filter.mainsOnly = e.target.checked; renderRoster(); });
@@ -2309,7 +2402,8 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     "Odd milestones": "Rare milepæler",
     "Strange lines in the sand. The first to cross one is remembered forever. The closest races are on cards; the rest are listed underneath with who leads.":
       "Merkelige streker i sanden. Den første over blir husket for alltid. De jevneste løpene står på kort; resten er listet under, med hvem som leder.",
-    "Crowns stolen this week": "Kroner stjålet denne uka"
+    "Crowns stolen this week": "Kroner stjålet denne uka",
+    "Workshop": "Verksted", "The guild workshop": "Laugets verksted"
   };
   const ORDTAK = ["Ut på tur, aldri sur.", "Det finnes ikke dårlig vær, bare dårlige klær.", "Borte bra, men hjemme best.",
     "Ingen ko på isen.", "Alle gode ting er tre.", "Det ordner seg.", "Brunost er pålegg, ikke dessert.",
@@ -2331,6 +2425,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
       }
     });
     const q = $("q"); if (q) q.placeholder = on ? "Søk i navn, titler og notater" : "Search names, titles, notes";
+    const wq = $("wq"); if (wq) wq.placeholder = on ? "Søk i oppskrifter eller håndverkere" : "Search recipes or crafters";
   }
 
   // The guild banner becomes a Norwegian flag, hung like a banner.

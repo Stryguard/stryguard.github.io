@@ -57,6 +57,7 @@ addon/                     WoW addons (committed; not deployed): StryguardSkywat
   slugs are URL-encoded (Aulë, Bjørnson work).
 - Per member ~12 requests; full run ~40 s. The `fun` object holds statistics (falls, drownings,
   hugs, food...), boss kills, deeds (achievements), pets, mounts, reputations, looks, gear names,
+  known recipes per profession (`recipes`, top-level on each member, not in `fun`),
   titles, portrait URLs.
 - Flags: `--out DIR`, `--no-fun`, `--debug`, `--probe "Name"`, `--ledger FILE`,
   `--milestones FILE`, `--history FILE`.
@@ -75,7 +76,8 @@ Nav tabs over these `<section>`s: `oddities` (hall of oddities / awards with cro
 (Town Crier weekly edition, Sundays from 22 Nov 2026), `firsts` (guild firsts: milestones +
 Armory-dated achievements), `race` (levelling race, incl. Total XP view), `makeup`, `totals`,
 `deeds` (recent achievements feed), `boards`, `trophies` (OSRS-style boss kill counts per boss and
-per character), `friends` (pets/mounts), `roster` (sortable, member card dialog, `#hash` deep
+per character), `friends` (pets/mounts), `workshop` (who knows each recipe, from the professions
+`known_recipes`; search + profession filter), `roster` (sortable, member card dialog, `#hash` deep
 links). Extras: secret Norwegian mode (`toggleNorsk`), theme picker, snowfall/party toasts.
 
 Entry points: `load()` -> `buildMembers(roster, guild)` -> `render()` calls each `renderX()`.
