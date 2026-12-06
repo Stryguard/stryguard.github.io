@@ -84,7 +84,7 @@ Nav tabs over these `<section>`s: `oddities` (hall of oddities / awards with cro
 (Town Crier weekly edition, Sundays from 22 Nov 2026), `firsts` (guild firsts: milestones +
 Armory-dated achievements), `race` (levelling race, incl. Total XP view), `makeup`, `totals`,
 `deeds` (recent achievements feed), `boards`, `trophies` ("most kills of a single boss" top 10 +
-a lookup of every dungeon/raid and boss: `DUNGEONS`/`RAIDS` constants, from the ForeverDungeonJournal addon
+a lookup of every dungeon (last boss only, the one the Armory counts) and raid (every boss): `DUNGEONS`/`RAIDS` constants, from the ForeverDungeonJournal addon
 and the Spelunker/Conqueror achievements), `friends` (pets/mounts), `workshop` (profession tabs; "learned from recipes" before
 "from the trainer", split by the game's categories; click an item for a recipe window with crafters and
 reagents, `#recipe/<id>` deep links; search covers items, reagents, crafters), `roster` (sortable, member card dialog, `#hash` deep

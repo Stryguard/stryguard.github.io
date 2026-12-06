@@ -1775,43 +1775,45 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   // Hiscores the old-school way: pick a boss for its kill-count table, or an adventurer for their
   // boss log. Dungeons run early to late (classic levels; for anything else, the lowest level of
   // anyone who has killed it). The week's gains come from the daily snapshots.
-  // Every dungeon and raid on Forever, bosses in the order you usually meet them: [name, min level, max level, bosses].
+  // Every dungeon and raid on Forever: [name, min level, max level, bosses]. The Armory only counts kills of a
+  // dungeon's last boss (Cathedral and Dalaran have two), so dungeons list just those; raids keep every boss,
+  // since the raid achievements tick each one off.
   const DUNGEONS = [
-    ["Ragefire Chasm", 13, 18, ["Oggleflint", "Taragaman the Hungerer", "Jergosh the Invoker", "Bazzalan"]],
-    ["Hall of Thanes", 13, 20, ["Faldrim Anvilmar", "Magmatus", "Plunder", "Durgen Dirgehammer"]],
-    ["Ruins of Lordaeron", 15, 22, ["The Baron", "Witherfang", "Viktor the Vile", "The Abandoned", "Bjork", "Rath'mael", "Lordaeron Captain"]],
-    ["Wailing Caverns", 15, 24, ["Lord Cobrahn", "Lady Anacondra", "Kresh", "Lord Pythas", "Skum", "Lord Serpentis", "Verdan the Everliving", "Mutanus the Devourer", "Deviate Faerie Dragon"]],
-    ["The Deadmines", 17, 26, ["Rhahk'Zor", "Miner Johnson", "Sneed's Shredder", "Sneed", "Gilnid", "Mr. Smite", "Captain Greenskin", "Edwin VanCleef", "Cookie"]],
-    ["Shadowfang Keep", 20, 30, ["Rethilgore", "Fel Steed / Shadow Charger", "Razorclaw the Butcher", "Baron Silverlaine", "Commander Springvale", "Odo the Blindwatcher", "Deathsworn Captain", "Arugal's Voidwalker", "Fenrus the Devourer", "Wolf Master Nandos", "Archmage Arugal"]],
-    ["Blackfathom Deeps", 24, 32, ["Ghamoo-ra", "Lady Sarevess", "Gelihast", "Lorgus Jett", "Old Serra'kis", "Twilight Lord Kelris", "Aku'mai"]],
-    ["The Stockade", 24, 32, ["Targorr the Dread", "Kam Deepfury", "Hamhock", "Dextren Ward", "Bazil Thredd", "Bruegal Ironknuckle"]],
-    ["Excavation Site: Wetlands", 26, 33, ["Saltspine", "Shadetooth", "Relic Guardian"]],
-    ["City of Dalaran", 28, 35, ["Atrexis the Grave Knight", "Arcane Anomaly", "Fel Ancient", "Unstable Sentinel", "Mana Devourer", "Arcanic Enigma", "Lyn the Ignored", "Shade of the Archmage"]],
-    ["Gnomeregan", 29, 38, ["Grubbis", "Viscous Fallout", "Electrocutioner 6000", "Crowd Pummeler 9-60", "Mekgineer Thermaplugg", "Dark Iron Ambassador"]],
-    ["Razorfen Kraul", 29, 38, ["Roogug", "Aggem Thorncurse", "Death Speaker Jargba", "Overlord Ramtusk", "Agathelos the Raging", "Charlga Razorflank", "Blind Hunter", "Earthcaller Halmgar"]],
-    ["Scarlet Monastery: Graveyard", 30, 38, ["Interrogator Vishas", "Azshir the Sleepless", "Fallen Champion", "Ironspine", "Bloodmage Thalnos"]],
-    ["Scarlet Monastery: Library", 33, 41, ["Houndmaster Loksey", "Arcanist Doan"]],
-    ["The Drowned City", 35, 42, ["Zul'Alai", "Var'Taka", "Captain Dreadrise", "Deathless Marrow", "Gill", "Umbra", "\"Pyromancer\" Braxton", "Min'loth the Serpent"]],
+    ["Ragefire Chasm", 13, 18, ["Bazzalan"]],
+    ["Hall of Thanes", 13, 20, ["Durgen Dirgehammer"]],
+    ["Ruins of Lordaeron", 15, 22, ["Rath'mael"]],
+    ["Wailing Caverns", 15, 24, ["Mutanus the Devourer"]],
+    ["The Deadmines", 17, 26, ["Edwin VanCleef"]],
+    ["Shadowfang Keep", 20, 30, ["Archmage Arugal"]],
+    ["Blackfathom Deeps", 24, 32, ["Aku'mai"]],
+    ["The Stockade", 24, 32, ["Bazil Thredd"]],
+    ["Excavation Site: Wetlands", 26, 33, ["Relic Guardian"]],
+    ["City of Dalaran", 28, 35, ["Lyn the Ignored", "Shade of the Archmage"]],
+    ["Gnomeregan", 29, 38, ["Mekgineer Thermaplugg"]],
+    ["Razorfen Kraul", 29, 38, ["Charlga Razorflank"]],
+    ["Scarlet Monastery: Graveyard", 30, 38, ["Bloodmage Thalnos"]],
+    ["Scarlet Monastery: Library", 33, 41, ["Arcanist Doan"]],
+    ["The Drowned City", 35, 42, ["Min'loth the Serpent"]],
     ["Scarlet Monastery: Armory", 36, 44, ["Herod"]],
-    ["Razorfen Downs", 37, 46, ["Tuten'kash", "Plaguemaw the Rotting", "Mordresh Fire Eye", "Glutton", "Ragglesnout", "Amnennar the Coldbringer"]],
-    ["Scarlet Monastery: Cathedral", 38, 46, ["High Inquisitor Fairbanks", "Scarlet Commander Mograine", "High Inquisitor Whitemane"]],
-    ["Krol'dok Stronghold", 40, 47, ["Slavecrusher Grox", "Twilight Commander Zarmok", "War Handler Ashka", "Nar'gurk", "Bossman Toof", "Kroog", "Overlord Mugg"]],
-    ["Uldaman", 41, 51, ["Revelosh", "The Lost Dwarves", "Ironaya", "Obsidian Sentinel", "Ancient Stone Keeper", "Galgann Firehammer", "Grimlok", "Archaedas"]],
-    ["Zul'Farrak", 44, 54, ["Theka the Martyr", "Antu'sul", "Witch Doctor Zum'rah", "Nekrum Gutchewer", "Shadowpriest Sezz'ziz", "Sergeant Bly", "Hydromancer Velratha", "Gahz'rilla", "Zerillis", "Sandarr Dunereaver", "Dustwraith", "Ruuzlu", "Chief Ukorz Sandscalp"]],
-    ["Maraudon", 46, 55, ["Noxxion", "Razorlash", "Lord Vyletongue", "Meshlok the Harvester", "Celebras the Cursed", "Landslide", "Tinkerer Gizlock", "Rotgrip", "Princess Theradras"]],
-    ["Alcaz Prison", 48, 55, ["Overseer Wrex", "The Questioner", "Tidemistress Ca'zass", "Katerina the Cleaner", "Blazeroar"]],
-    ["Sunken Temple", 50, 60, ["Gasher", "Hukku", "Loro", "Mijan", "Zolo", "Zul'Lor", "Atal'alarion", "Morphaz & Hazzas", "Jammal'an the Prophet", "Ogom the Wretched", "Dreamscythe & Weaver", "Shade of Eranikus", "Avatar of Hakkar"]],
-    ["Blackrock Depths", 52, 60, ["High Interrogator Gerstahn", "Lord Roccor", "Houndmaster Grebmar", "Gorosh the Dervish", "Grizzle", "Eviscerator", "Ok'thor the Breaker", "Anub'shiah", "Hedrum the Creeper", "Theldren", "Pyromancer Loregrain", "Fineous Darkvire", "Warder Stilgiss", "Lord Incendius", "Bael'Gar", "General Angerforge", "Golem Lord Argelmach", "Hurley Blackbreath", "Phalanx", "Ribbly Screwspigot", "Plugger Spazzring", "Ambassador Flamelash", "Panzor the Invincible", "The Seven", "Magmus", "Princess Moira Bronzebeard", "Emperor Dagran Thaurissan"]],
-    ["Dire Maul: East", 54, 60, ["Pusillin", "Zevrim Thornhoof", "Hydrospawn", "Lethtendris", "Alzzin the Wildshaper", "Isalien"]],
-    ["Blackmaw Hold", 55, 60, ["Impaan the Imprisoner", "Bonesnout the Unbroken", "Moontouched Wanderer", "Gortek the Apprentice", "Tunnelweb Matriarch", "Sabella No-Eyes", "Mopes", "Withermaw", "Elder Shaman Bloodmane", "Blackmaw Behemoth", "Unbound Spirit", "Varrox Bleakhoof"]],
-    ["Lower Blackrock Spire", 55, 60, ["Spirestone Butcher", "Spirestone Battle Lord", "Spirestone Lord Magus", "Highlord Omokk", "Shadow Hunter Vosh'gajin", "War Master Voone", "Mor Grayhoof", "Mother Smolderweb", "Crystal Fang", "Urok Doomhowl", "Bannok Grimaxe", "Burning Felguard", "Quartermaster Zigris", "Halycon", "Gizrul the Slavener", "Ghok Bashguud", "Overlord Wyrmthalak"]],
-    ["Dire Maul: North", 56, 60, ["Guard Mol'dar", "Stomper Kreeg", "Guard Fengus", "Guard Slip'kik", "Captain Kromcrush", "Cho'Rush the Observer", "King Gordok"]],
-    ["Dire Maul: West", 56, 60, ["Tendris Warpwood", "Tsu'zee", "Magister Kalendris", "Illyanna Ravenoak", "Immol'thar", "Lord Hel'nurath", "Prince Tortheldrin"]],
-    ["Scholomance", 58, 60, ["Kirtonos the Herald", "Jandice Barov", "Rattlegore", "Marduk Blackpool", "Vectus", "Ras Frostwhisper", "Instructor Malicia", "Doctor Theolen Krastinov", "Lorekeeper Polkelt", "The Ravenian", "Lord Alexei Barov", "Lady Illucia Barov", "Darkmaster Gandling", "Death Knight Darkreaver", "Kormok"]],
-    ["Shaper's Terrace", 58, 60, ["Titanosaur", "Venomridge", "Thunderhoof", "Direhorn Matriarch", "Cinder", "Bolt", "Snowtalon", "Vitrix", "Izha'Rel and Tor'Rel", "Nanaya", "King Op"]],
-    ["Stratholme: Living", 58, 60, ["Skul", "Hearthsinger Forresten", "The Unforgiven", "Timmy the Cruel", "Malor the Zealous", "Postmaster Malown", "Ezra Grimm", "Cannon Master Willey", "Archivist Galford", "Balnazzar", "Jarien and Sothos"]],
-    ["Stratholme: Undead", 58, 60, ["Stonespine", "Nerub'enkan", "Baroness Anastari", "Maleki the Pallid", "Magistrate Barthilas", "Ramstein the Gorger", "Baron Rivendare"]],
-    ["Upper Blackrock Spire", 59, 60, ["Pyroguard Emberseer", "Solakar Flamewreath", "Jed Runewatcher", "Goraluk Anvilcrack", "Gyth", "Warchief Rend Blackhand", "The Beast", "Lord Valthalak", "General Drakkisath"]]
+    ["Razorfen Downs", 37, 46, ["Amnennar the Coldbringer"]],
+    ["Scarlet Monastery: Cathedral", 38, 46, ["Scarlet Commander Mograine", "High Inquisitor Whitemane"]],
+    ["Krol'dok Stronghold", 40, 47, ["Overlord Mugg"]],
+    ["Uldaman", 41, 51, ["Archaedas"]],
+    ["Zul'Farrak", 44, 54, ["Chief Ukorz Sandscalp"]],
+    ["Maraudon", 46, 55, ["Princess Theradras"]],
+    ["Alcaz Prison", 48, 55, ["Blazeroar"]],
+    ["Sunken Temple", 50, 60, ["Shade of Eranikus"]],
+    ["Blackrock Depths", 52, 60, ["Emperor Dagran Thaurissan"]],
+    ["Dire Maul: East", 54, 60, ["Alzzin the Wildshaper"]],
+    ["Blackmaw Hold", 55, 60, ["Varrox Bleakhoof"]],
+    ["Lower Blackrock Spire", 55, 60, ["Overlord Wyrmthalak"]],
+    ["Dire Maul: North", 56, 60, ["King Gordok"]],
+    ["Dire Maul: West", 56, 60, ["Prince Tortheldrin"]],
+    ["Scholomance", 58, 60, ["Darkmaster Gandling"]],
+    ["Shaper's Terrace", 58, 60, ["Nanaya"]],
+    ["Stratholme: Living", 58, 60, ["Balnazzar"]],
+    ["Stratholme: Undead", 58, 60, ["Baron Rivendare"]],
+    ["Upper Blackrock Spire", 59, 60, ["General Drakkisath"]]
   ];
   const RAIDS = [
     ["Onyxia's Lair", 60, 60, ["Onyxia"]],
@@ -1922,8 +1924,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     const box = $("kc-body"); box.replaceChildren();
     const bosses = places.flatMap(p => p.bosses), slain = bosses.filter(b => b.kills > 0).length;
     const nDungeons = places.filter(p => p.kind === "dungeon").length, nRaids = places.length - nDungeons;
-    $("trophies-lede").textContent = plural(nDungeons, "dungeon", "dungeons") + " and " + plural(nRaids, "raid", "raids") + ", " +
-      plural(bosses.length, "boss", "bosses") + " in all. " +
+    $("trophies-lede").textContent = "The last boss of " + plural(nDungeons, "dungeon", "dungeons") + " and every boss of " + plural(nRaids, "raid", "raids") + ". " +
       (slain ? fmt.format(slain) + (slain === 1 ? " has" : " have") + " met Stryguard and regretted it." : "None has fallen to us yet.");
 
     const weekCol = label => since ? h("th", { scope: "col", class: "num wk", text: label }) : null;
@@ -1965,16 +1966,16 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
           h("div", { class: "kc-crest", "aria-hidden": "true", text: p.kind === "raid" ? "🐉" : "💀" }),
           h("div", null, h("h3", { class: "kc-title", text: p.name }),
             h("div", { class: "kc-sub", text: [p.kind === "raid" ? "Raid" : "Dungeon",
-              p.lo >= 99 ? "" : p.lo === p.hi ? "level " + p.lo : "levels " + p.lo + "–" + p.hi, plural(p.bosses.length, "boss", "bosses")].filter(Boolean).join(" · ") })),
+              p.lo >= 99 ? "" : p.lo === p.hi ? "level " + p.lo : "levels " + p.lo + "–" + p.hi, p.kind === "raid" ? plural(p.bosses.length, "boss", "bosses") : ""].filter(Boolean).join(" · ") })),
           h("dl", { class: "kc-stats" }, p.kills ? kcStat("kills", fmt.format(p.kills)) : null, p.clearCount ? kcStat("clears", fmt.format(p.clearCount)) : null,
             since && p.week ? kcStat("since " + since, "+" + fmt.format(p.week)) : null)),
         h("table", { class: "kc-table" },
-          h("thead", null, h("tr", null, h("th", { scope: "col", text: "#" }), h("th", { scope: "col", text: "Boss" }),
+          h("thead", null, h("tr", null, p.kind === "raid" ? h("th", { scope: "col", text: "#" }) : null, h("th", { scope: "col", text: "Boss" }),
             h("th", { scope: "col", class: "num", text: "Kills" }), h("th", { scope: "col", text: "Best slayer" }), h("th", { class: "barcell", "aria-hidden": "true" }))),
           h("tbody", null, p.bosses.map((b, i) => {
             const best = b.rows[0];
             return h("tr", { class: b.rows.length ? (b === sel ? "kc-sel" : "") : "kc-none" },
-              h("td", { class: "rank", text: String(i + 1) }),
+              p.kind === "raid" ? h("td", { class: "rank", text: String(i + 1) }) : null,
               h("td", null, b.rows.length
                 ? h("button", { class: "kc-link", type: "button", "aria-pressed": String(b === sel), onclick: () => { kcBoss = b.name; draw(); } }, b.name)
                 : b.name),
@@ -1983,8 +1984,6 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
                 : h("span", { class: "k", text: p.clearCount ? "Not counted by the Armory" : "No kills on record" })),
               bar(b.kills, topKills));
           })))];
-      if (p.kind === "dungeon" && p.bosses.some(b => !b.rows.length))
-        parts.push(h("p", { class: "small kc-note", text: "The Armory only counts kills of a few bosses, mostly each dungeon’s last, so the rest can’t be tallied yet." }));
       if (sel) {
         const top = sel.rows[0].n;
         parts.push(h("h4", { class: "kc-sub-h", text: "Hiscores: " + sel.name }),
@@ -2010,7 +2009,8 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
       board.replaceChildren(...parts);
     };
     const item = p => ({ ref: p.name, name: p.name,
-      sub: (p.lo >= 99 ? "" : p.lo === p.hi ? "Level " + p.lo + " · " : "Levels " + p.lo + "–" + p.hi + " · ") + plural(p.bosses.length, "boss", "bosses"),
+      sub: [p.lo >= 99 ? "" : p.lo === p.hi ? "Level " + p.lo : "Levels " + p.lo + "–" + p.hi,
+        p.kind === "raid" ? plural(p.bosses.length, "boss", "bosses") : p.bosses.map(b => b.name).join(" & ")].filter(Boolean).join(" · "),
       n: p.kills ? fmt.format(p.kills) : p.clearCount ? fmt.format(p.clearCount) : "–" });
     const list = kcPicker("Dungeons and raids", [
       ...KC_TIERS.map(([t]) => [t, places.filter(p => p.kind === "dungeon" && kcTier(p) === t).map(item)]),
