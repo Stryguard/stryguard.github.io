@@ -51,7 +51,12 @@
    "before_records": false
   },
   "skill-mining-300": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Old Iron"
+   ],
+   "at": 1796823014778,
+   "before_records": false
   },
   "skill-herbalism-150": {
    "state": "claimed",
