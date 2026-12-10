@@ -386,7 +386,12 @@
    "before_records": false
   },
   "quests-1000": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Leandros Bloodshot"
+   ],
+   "at": 1796874912308,
+   "before_records": false
   },
   "abandoned-100": {
    "state": "claimed",
