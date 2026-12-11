@@ -227,7 +227,12 @@
    "before_records": false
   },
   "drowned-5": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Silas Moonwhisper"
+   ],
+   "at": 1797004639303,
+   "before_records": false
   },
   "burned-5": {
    "state": "open"
