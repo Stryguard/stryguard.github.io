@@ -254,7 +254,12 @@
    "before_records": false
   },
   "food-1000": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Arektanel Briskfarer"
+   ],
+   "at": 1797049429050,
+   "before_records": false
   },
   "drinks-1000": {
    "state": "claimed",
