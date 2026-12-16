@@ -208,7 +208,12 @@
    "before_records": false
   },
   "deaths-500": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Imperiel Thornblade"
+   ],
+   "at": 1797464044225,
+   "before_records": false
   },
   "falls-5": {
    "state": "claimed",
