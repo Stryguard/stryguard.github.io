@@ -132,7 +132,7 @@ h1 { font-family: var(--display); font-weight: 700; margin: 0; font-size: clamp(
 .jump-links::-webkit-scrollbar { display: none; }
 .jump a { display: block; padding: 14px 10px 12px; color: var(--muted); text-decoration: none; font-size: 17px; font-weight: 500; border-bottom: 3px solid transparent; }
 .jump a:hover { color: var(--ink); }
-.jump a[aria-current="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
+.jump a[aria-current] { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
 .jump a.home { font-family: var(--display); font-size: 24px; font-weight: 700; color: var(--ink); padding: 8px 10px 6px 0; border: 0; }
 .live { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); white-space: nowrap; }
 .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 25%, transparent); }
@@ -145,6 +145,56 @@ h1 { font-family: var(--display); font-weight: 700; margin: 0; font-size: clamp(
 .status { margin: 24px 0 0; padding: 12px 16px; border-left: 4px solid var(--trim); background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; box-shadow: var(--shadow); }
 .status:empty { display: none; }
 .status.bad { border-left-color: var(--danger); }
+
+/* ---------- Pages: one chapter of the book at a time ---------- */
+/* The big banner only greets you on the front page; inside, a thin band of banner red tops the bar. */
+:root:not([data-page="home"]) #hero { display: none; }
+:root:not([data-page="home"]) .jump { border-top: 5px solid var(--banner); padding-top: env(safe-area-inset-top, 0px); }
+.page { display: flex; flex-direction: column; gap: 64px; padding-top: 40px; }
+.page section { margin: 0; }
+.page-head { display: flex; flex-direction: column; }
+.kicker { margin: 0; display: flex; align-items: center; gap: 14px; font-size: 14px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+.kicker::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.kicker .k-ico { font-size: 20px; letter-spacing: 0; }
+.page-title { font-family: var(--heading); font-weight: 700; font-style: italic; font-size: clamp(44px, 6.4vw, 76px); line-height: 1; letter-spacing: -.01em; margin: 14px 0 0; text-shadow: none; color: var(--ink); }
+.page-head .lede, .page.single section > .lede { font-size: 21px; line-height: 1.5; max-width: 62ch; margin: 14px 0 0; }
+.page.single section > .lede { margin-bottom: 36px; }
+.page.single section > .page-head + h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.page.bare .page-head { margin-bottom: 24px; }
+
+/* Front page: the table of contents. */
+.chapters { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+.chapters li { display: flex; }
+.chapter { flex: 1; display: flex; gap: 16px; align-items: flex-start; padding: 20px 20px 18px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; transition: border-color .15s, transform .15s; }
+.chapter:hover, .chapter:focus-visible { border-color: var(--accent); transform: translateY(-2px); }
+.ch-seal { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 25px; line-height: 1; background: var(--surface-2); border: 1px solid var(--rule); }
+.ch-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; height: 100%; }
+.ch-num { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.ch-title { font-family: var(--heading); font-size: 28px; font-weight: 700; line-height: 1.1; }
+.ch-blurb { color: var(--muted); font-size: 17px; line-height: 1.4; }
+.ch-teaser { margin-top: auto; padding-top: 12px; font-size: 16px; line-height: 1.35; }
+.ch-teaser:empty { display: none; }
+.ch-teaser::before { content: ""; display: block; height: 1px; margin-bottom: 10px; background: var(--rule); }
+.ch-go { flex: none; align-self: center; font-size: 24px; color: var(--muted); transition: transform .15s, color .15s; }
+.chapter:hover .ch-go, .chapter:focus-visible .ch-go { transform: translateX(4px); color: var(--accent); }
+/* This week's Town Crier leads the front page like a broadsheet on the doormat. */
+.feature { display: block; margin: 0 0 16px; padding: 26px 30px; background: var(--surface); border: 1px solid var(--rule); border-top: 4px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; text-align: center; transition: border-color .15s; }
+.feature:hover, .feature:focus-visible { border-color: var(--accent); }
+.feature .ch-num { display: block; }
+.feature-head { display: block; font-family: var(--heading); font-weight: 700; font-size: clamp(28px, 4vw, 44px); line-height: 1.1; margin: 10px auto 8px; max-width: 30ch; }
+.feature-head::first-letter { text-transform: uppercase; }
+.feature-dek { display: block; color: var(--muted); font-style: italic; }
+.feature-go { display: inline-block; margin-top: 14px; font-weight: 700; color: var(--accent); }
+
+/* Bottom of every chapter: back a page, on to the next. */
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 80px; }
+.pager:empty { display: none; }
+.pager a { display: flex; flex-direction: column; gap: 2px; padding: 16px 20px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color .15s; }
+.pager a:hover, .pager a:focus-visible { border-color: var(--accent); }
+.pager a.next { grid-column: 2; text-align: right; }
+.pager .pg-label { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.pager .pg-title { font-family: var(--heading); font-size: 26px; font-weight: 700; line-height: 1.15; }
+.pager a:hover .pg-title { color: var(--accent); }
 
 /* ---------- Sections ---------- */
 section { margin-top: 72px; }
@@ -529,6 +579,17 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   .theme-btn { width: 40px; justify-content: center; padding: 0; }
   h2 { font-size: 30px; }
   section { margin-top: 56px; }
+  .page { gap: 48px; padding-top: 28px; }
+  .page-head .lede, .page.single section > .lede { font-size: 19px; }
+  .page.single section > .lede { margin-bottom: 26px; }
+  .chapters { grid-template-columns: 1fr; gap: 12px; }
+  .chapter { padding: 16px; gap: 14px; }
+  .ch-seal { width: 44px; height: 44px; font-size: 21px; }
+  .ch-title { font-size: 25px; }
+  .ch-go { display: none; }
+  .feature { padding: 20px 16px; }
+  .pager { grid-template-columns: 1fr; margin-top: 56px; }
+  .pager a.next { grid-column: 1; }
   .panel { padding: 16px; }
   .crier { padding: 18px 16px; }
   #race-body { padding: 14px 12px; }
@@ -547,8 +608,8 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
 
 /* ======================================================================
    CODEX: parchment and oxblood, laid out like the pages of a ledger.
-   Narrow screens keep one column; from 1100px wide the sections sit in
-   rows that follow the nav, with two short sections side by side.
+   Each nav entry is its own page (a chapter); narrow screens keep one
+   column, and from 1100px wide the deeds page sets two sections side by side.
    ====================================================================== */
 :root[data-look="codex"] {
   color-scheme: light;
@@ -600,14 +661,11 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   [data-look="codex"] .band-text > :not(.tally) { grid-column: 1; }
   [data-look="codex"] .tally { grid-column: 2; grid-row: 1 / span 4; display: grid; grid-template-columns: repeat(2, auto); gap: 12px 40px; margin: 0; padding: 0 0 0 40px; border-top: 0; border-left: 1px solid color-mix(in srgb, var(--trim) 60%, transparent); }
   [data-look="codex"] main.wrap { display: flex; flex-direction: column; gap: 80px; max-width: 1480px; padding-top: 32px; }
-  [data-look="codex"] main section, [data-look="codex"] #status, [data-look="codex"] #footer { margin: 0; min-width: 0; }
-  /* Two short sections share a row: the race beside who rides with us and the guild totals,
-     the recent deeds beside the honor boards. */
+  [data-look="codex"] main section, [data-look="codex"] #status, [data-look="codex"] #footer, [data-look="codex"] .pager { margin: 0; min-width: 0; }
+  [data-look="codex"] .page { padding-top: 8px; }
+  /* The deeds page puts the recent deeds beside the honor boards. */
   [data-look="codex"] .row { display: grid; column-gap: 56px; align-items: start; }
-  [data-look="codex"] .row-race { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   [data-look="codex"] .row-deeds { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  [data-look="codex"] .row-side { display: flex; flex-direction: column; gap: 80px; min-width: 0; }
-  [data-look="codex"] #makeup .grid-3 { grid-template-columns: 1fr; }
   [data-look="codex"] table.roster, [data-look="codex"] .ftable { min-width: 0; }
 }
 
@@ -741,6 +799,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     <a href="#crier" hidden>Crier</a>
     <a href="#firsts">Firsts</a>
     <a href="#race">Race</a>
+    <a href="#guild">Guild</a>
     <a href="#deeds">Deeds</a>
     <a href="#trophies">Kill counts</a>
     <a href="#friends">Friends</a>
@@ -756,30 +815,47 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
 <main class="wrap" id="main" tabindex="-1">
   <div class="status" id="status" role="status" aria-live="polite">Gathering the guild…</div>
 
+  <div class="page" data-page="home">
+    <section id="contents" aria-labelledby="contents-h">
+      <h2 id="contents-h">Contents</h2>
+      <p class="lede" id="contents-lede">The guild’s book of records, one chapter at a time. Pick one to start reading.</p>
+      <div id="feature"></div>
+      <ol class="chapters" id="chapters"></ol>
+    </section>
+  </div>
+
+  <div class="page" data-page="oddities" hidden>
   <section id="oddities" aria-labelledby="oddities-h" hidden>
     <h2 id="oddities-h">Hall of oddities</h2>
     <p class="lede">The guild’s book of records, kept honestly by the Armory and refreshed every hour. Glory to the winners, condolences to the critters.</p>
     <div id="awards"></div>
   </section>
+  </div>
 
+  <div class="page" data-page="crier" hidden>
   <section id="crier" aria-labelledby="crier-h" hidden>
     <h2 id="crier-h" class="sr-only">The Stryguard Town Crier</h2>
     <div class="crier" id="crier-body"></div>
   </section>
+  </div>
 
+  <div class="page" data-page="firsts" hidden>
   <section id="firsts" aria-labelledby="firsts-h" hidden>
     <h2 id="firsts-h">Guild firsts</h2>
     <p class="lede">Who got there before anyone else in Stryguard. Achievements carry their exact dates; the odder milestones are watched every hour and written down for good.</p>
     <div id="firsts-body"></div>
   </section>
+  </div>
 
-  <div class="row row-race">
+  <div class="page" data-page="race" hidden>
     <section id="race" aria-labelledby="race-h" hidden>
       <h2 id="race-h">The levelling race</h2>
       <p class="lede">Everyone’s level right now, with XP as the decimal. The bright end of each bar is how far they’ve climbed this past week; hover a bar for the details.</p>
       <div class="panel" id="race-body"></div>
     </section>
-    <div class="row-side">
+  </div>
+
+  <div class="page" data-page="guild" hidden>
       <section id="makeup" aria-labelledby="makeup-h" hidden>
         <h2 id="makeup-h">Who rides with us</h2>
         <p class="lede">Every character on the roster, alts included.</p>
@@ -794,9 +870,9 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
         <p class="lede">Everything the whole guild has done, added together.</p>
         <dl class="tiles" id="tiles"></dl>
       </section>
-    </div>
   </div>
 
+  <div class="page" data-page="deeds" hidden>
   <div class="row row-deeds">
     <section id="deeds" aria-labelledby="deeds-h" hidden>
       <h2 id="deeds-h">Recent deeds</h2>
@@ -805,19 +881,24 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     </section>
     <section id="boards" aria-labelledby="boards-h" hidden>
       <h2 id="boards-h">Honor and crafts</h2>
+      <p class="lede">The guild’s fiercest fighters and finest crafters.</p>
       <div class="grid-2">
         <div class="panel"><h3>Most honorable kills</h3><div id="honor-board"></div></div>
         <div class="panel"><h3>Best in each craft</h3><div id="craft-board"></div></div>
       </div>
     </section>
   </div>
+  </div>
 
+  <div class="page" data-page="trophies" hidden>
   <section id="trophies" aria-labelledby="trophies-h" hidden>
     <h2 id="trophies-h">Boss kill counts</h2>
     <p class="lede" id="trophies-lede">Dungeon bosses who met Stryguard and regretted it.</p>
     <div id="kc-body"></div>
   </section>
+  </div>
 
+  <div class="page" data-page="friends" hidden>
   <section id="friends" aria-labelledby="friends-h" hidden>
     <h2 id="friends-h">Friends and companions</h2>
     <p class="lede">Who the cities love best, and who keeps the finest company.</p>
@@ -827,7 +908,9 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
       <div class="panel"><h3>The menagerie</h3><div id="pet-board"></div></div>
     </div>
   </section>
+  </div>
 
+  <div class="page" data-page="workshop" hidden>
   <section id="workshop" aria-labelledby="workshop-h" hidden>
     <h2 id="workshop-h">The guild workshop</h2>
     <p class="lede" id="workshop-lede"></p>
@@ -840,7 +923,9 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     </div>
     <div id="workshop-body"></div>
   </section>
+  </div>
 
+  <div class="page" data-page="roster" hidden>
   <section id="roster" aria-labelledby="roster-h" hidden>
     <h2 id="roster-h">Roster</h2>
     <p class="lede" id="roster-lede"></p>
@@ -856,7 +941,9 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     </div>
     <div id="roster-body"></div>
   </section>
+  </div>
 
+  <nav class="pager" id="pager" aria-label="Chapters"></nav>
   <footer id="footer"></footer>
 </main>
 
@@ -1017,7 +1104,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     state.members = buildMembers(roster, state.guild);
     document.querySelectorAll("section[hidden]").forEach(s => { s.hidden = false; });
     render();
-    openFromHash();
+    route(true);
   }
 
   /* ---------- Rendering ---------- */
@@ -1027,6 +1114,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     state.crowns = crownHistory();
     renderAwards(); renderFirsts(); renderCrier(); renderRace(); renderTotals(); renderDeeds();
     renderTrophies(); renderFriends(); renderWorkshop(); renderMakeup(); renderBoards(); renderRoster(); renderFooter();
+    renderContents();
     if (isNorsk()) translate(true);
   }
 
@@ -1543,7 +1631,6 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   function renderCrier() {
     const ed = crierEdition();
     $("crier").hidden = !ed;
-    document.querySelectorAll('a[href="#crier"]').forEach(a => { a.hidden = !ed; });
     if (!ed) return;
     const startAt = dayMs(ed.start.date), endAt = dayMs(ed.end.date);
     const before = new Map(snapMembers(ed.start).map(m => [m.first, m]));
@@ -1785,6 +1872,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
       });
     });
     all.sort((a, b) => b.at - a.at);
+    state.latestDeed = all[0] || null;
     const ul = $("feed"); ul.replaceChildren();
     all.slice(0, 15).forEach(d => ul.append(h("li", null,
       h("span", { class: "ico", "aria-hidden": "true", text: deedIcon(d.name) }),
@@ -2482,16 +2570,158 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     history.replaceState(null, "", "#member/" + slugOf(m));
   }
   const slugOf = m => fullName(m).toLowerCase().replace(/\s+/g, "-");
-  function openFromHash() {
-    if (location.hash.startsWith("#recipe/")) {
-      const r = recipeIndex.get(decodeURIComponent(location.hash.slice(8)));
+
+  /* ---------- Pages ---------- */
+  // Each nav entry is a page of its own (a chapter of the book), picked by the address hash:
+  // #workshop, #roster ... ; no hash is the front page. Old links to a section inside a page
+  // (#makeup, #boards) open that page. #member/<name> and #recipe/<id> open their page and window.
+  const PAGES = [
+    { id: "home", title: "Stryguard" },
+    { id: "oddities", icon: "🏆", title: "Hall of oddities", blurb: "Awards for the guild’s strangest records, and the crowns that change hands." },
+    { id: "crier", icon: "📜", title: "The Town Crier", bare: true, blurb: "This week’s broadsheet: the news, the numbers and the gossip." },
+    { id: "firsts", icon: "🥇", title: "Guild firsts", blurb: "Who got there before anyone else, dated and written down for good." },
+    { id: "race", icon: "🏁", title: "The levelling race", blurb: "Everyone’s level, and who climbed furthest this week." },
+    { id: "guild", icon: "🛡️", title: "The guild", blurb: "Who rides with us, and everything we’ve done together." },
+    { id: "deeds", icon: "📯", title: "Deeds and honour", blurb: "The latest feats, and who leads in honour and in every craft." },
+    { id: "trophies", icon: "💀", title: "Boss kill counts", blurb: "Every boss Stryguard has felled, and who felled it most." },
+    { id: "friends", icon: "🐎", title: "Friends and companions", blurb: "Favourite factions, the stables and the menagerie." },
+    { id: "workshop", icon: "⚒️", title: "The guild workshop", blurb: "Every recipe we know between us, and who can make it." },
+    { id: "roster", icon: "📖", title: "Roster", blurb: "Every character in the guild, each with a card of their own." }
+  ];
+  const pageEl = id => document.querySelector('.page[data-page="' + id + '"]');
+  let currentPage = "";
+  // Before the data arrives every chapter counts; after, only those with something to show.
+  const pageReady = id => id === "home" || !state.members.length || [...pageEl(id).querySelectorAll("section")].some(s => !s.hidden);
+  const chapters = () => PAGES.filter(p => p.id !== "home" && pageReady(p.id));
+  const roman = n => [["X", 10], ["IX", 9], ["V", 5], ["IV", 4], ["I", 1]].reduce((out, [r, v]) => { while (n >= v) { out += r; n -= v; } return out; }, "");
+  const chapterNo = id => chapters().findIndex(p => p.id === id) + 1;
+  function pageFor(id) {
+    if (!id || id === "top" || id === "home") return "home";
+    if (PAGES.some(p => p.id === id)) return id;
+    const el = document.getElementById(id), host = el && el.closest(".page");
+    return host ? host.dataset.page : "home";
+  }
+
+  function showPage(id, how) {
+    if (!pageReady(id)) id = "home";
+    const changed = id !== currentPage;
+    currentPage = id;
+    document.documentElement.setAttribute("data-page", id);
+    document.querySelectorAll(".page").forEach(p => { p.hidden = p.dataset.page !== id; });
+    dressPage(id);
+    markNav(id);
+    const cfg = PAGES.find(p => p.id === id);
+    document.title = id === "home" ? "Stryguard" : cfg.title + " · Stryguard";
+    if (changed && how !== "first") {
+      scrollTo({ top: 0, behavior: "instant" });
+      $("main").focus({ preventScroll: true });
+    }
+  }
+
+  // A chapter's heading (kicker, title, intro) and the pager underneath.
+  function dressPage(id) {
+    const page = pageEl(id), cfg = PAGES.find(p => p.id === id);
+    page.querySelectorAll(".page-head").forEach(x => x.remove());
+    const pager = $("pager"); pager.replaceChildren();
+    if (id === "home") return;
+    const secs = [...page.querySelectorAll("section")];
+    const single = secs.length === 1;
+    page.classList.toggle("single", single);
+    page.classList.toggle("bare", !!cfg.bare);
+    const n = chapterNo(id);
+    const head = h("header", { class: "page-head" },
+      h("p", { class: "kicker" }, h("span", { class: "k-ico", "aria-hidden": "true", text: cfg.icon }), n ? "Chapter " + roman(n) : "Chapter"),
+      h("h1", { class: "page-title" + (cfg.bare ? " sr-only" : ""), text: cfg.title }),
+      single ? null : h("p", { class: "lede", text: cfg.blurb }));
+    if (single) secs[0].prepend(head); else page.prepend(head);
+    const list = chapters(), i = list.findIndex(p => p.id === id);
+    const link = (p, cls, label) => h("a", { class: cls, href: "#" + p.id },
+      h("span", { class: "pg-label", text: label }), h("span", { class: "pg-title", text: p.title }));
+    if (i > 0) pager.append(link(list[i - 1], "prev", "← Chapter " + roman(i)));
+    else pager.append(link(PAGES[0], "prev", "← Front page"));
+    if (i >= 0 && i < list.length - 1) pager.append(link(list[i + 1], "next", "Chapter " + roman(i + 2) + " →"));
+    if (isNorsk()) translate(true);
+  }
+
+  function route(first) {
+    const hash = location.hash;
+    if (hash.startsWith("#recipe/")) {
+      showPage("workshop", first ? "first" : "");
+      const r = recipeIndex.get(decodeURIComponent(hash.slice(8)));
       if (r) openRecipe(r);
       return;
     }
-    const want = decodeURIComponent(location.hash.replace(/^#member\//, ""));
-    if (want === location.hash || !want) return;
-    const m = state.members.find(x => slugOf(x) === want.toLowerCase());
-    if (m) openCard(m);
+    if (hash.startsWith("#member/")) {
+      const m = state.members.find(x => slugOf(x) === decodeURIComponent(hash.slice(8)).toLowerCase());
+      if (!currentPage || !m) showPage("roster", first ? "first" : "");
+      if (m) openCard(m);
+      return;
+    }
+    const want = decodeURIComponent(hash.slice(1));
+    const id = pageFor(want);
+    showPage(id, first ? "first" : "");
+    // An old link to a section inside a page lands on that section.
+    if (want && want !== id && id !== "home") { const el = document.getElementById(want); if (el && !el.hidden) el.scrollIntoView(); }
+  }
+  // Where the address should point once a window closes: the page you're on.
+  const pageHash = () => currentPage && currentPage !== "home" ? "#" + currentPage : location.pathname + location.search;
+
+  // The front page: this week's Town Crier, then every chapter with a taste of what's inside.
+  function teaser(id) {
+    const ms = state.members, week = Date.now() - 7 * 86400000;
+    switch (id) {
+      case "oddities": {
+        const awards = document.querySelectorAll("#awards .award").length, stolen = state.crowns.filter(c => c.at > week).length;
+        return plural(awards, "award", "awards") + (stolen ? " · " + plural(stolen, "crown", "crowns") + " stolen this week" : "");
+      }
+      case "firsts": {
+        const claimed = document.querySelectorAll("#firsts-body .fcard:not(.open)").length, open = document.querySelectorAll("#firsts-body .fcard.open").length;
+        return claimed || open ? fmt.format(claimed) + " claimed" + (open ? " · " + fmt.format(open) + " still up for grabs" : "") : "";
+      }
+      case "race": {
+        const best = raceSeries().series.filter(s => s.gain > 0).sort((a, b) => b.gain - a.gain)[0];
+        return best ? "Biggest climb: " + fullName(best.m) + ", up " + best.gain.toFixed(1) + " levels" : "";
+      }
+      case "guild": {
+        const classes = new Set(ms.map(m => m.cls).filter(Boolean)).size;
+        return plural(ms.length, "character", "characters") + " across " + plural(classes, "class", "classes");
+      }
+      case "deeds": return state.latestDeed ? "Latest: " + fullName(state.latestDeed.m) + " earned " + state.latestDeed.name : "";
+      case "trophies": { const t = $("trophies-lede").textContent.split(". "); return t[t.length - 1]; }
+      case "friends": {
+        const mounts = ms.reduce((s, m) => s + ((m.fun && m.fun.mounts) || []).length, 0), pets = ms.reduce((s, m) => s + ((m.fun && m.fun.pets) || []).length, 0);
+        return plural(mounts, "mount", "mounts") + " and " + plural(pets, "pet", "pets") + " between us";
+      }
+      case "workshop": {
+        const crafters = new Set([...recipeIndex.values()].flatMap(r => r.makers.map(x => x.m))).size;
+        return recipeIndex.size ? plural(recipeIndex.size, "recipe", "recipes") + " across " + plural(crafters, "crafter", "crafters") : "";
+      }
+      case "roster": {
+        const today = ms.filter(m => m.lastLogin && Date.now() - m.lastLogin < 86400000).length;
+        return plural(ms.length, "character", "characters") + (today ? " · " + fmt.format(today) + " seen today" : "");
+      }
+      default: return "";
+    }
+  }
+  function renderContents() {
+    const list = chapters();
+    navLinks.forEach(a => { a.hidden = !pageReady(pageFor(a.getAttribute("href").slice(1))); });
+    $("contents-lede").textContent = "The guild’s book of records in " + list.length + " chapters, kept by the Armory and refreshed every hour. Pick one to start reading.";
+    const crier = list.find(p => p.id === "crier"), headline = document.querySelector(".crier-headline");
+    $("feature").replaceChildren(crier && headline ? h("a", { class: "feature", href: "#crier" },
+      h("span", { class: "ch-num", text: "Chapter " + roman(chapterNo("crier")) + " · This week’s Town Crier" }),
+      h("span", { class: "feature-head", text: headline.textContent }),
+      h("span", { class: "feature-dek", text: str((document.querySelector(".crier-dek") || {}).textContent) }),
+      h("span", { class: "feature-go", text: "Read the edition →" })) : "");
+    $("chapters").replaceChildren(...list.filter(p => !(p.id === "crier" && headline)).map(p => h("li", null,
+      h("a", { class: "chapter", href: "#" + p.id },
+        h("span", { class: "ch-seal", "aria-hidden": "true", text: p.icon }),
+        h("span", { class: "ch-body" },
+          h("span", { class: "ch-num", text: "Chapter " + roman(chapterNo(p.id)) }),
+          h("span", { class: "ch-title", text: p.title }),
+          h("span", { class: "ch-blurb", text: p.blurb }),
+          h("span", { class: "ch-teaser", text: teaser(p.id) })),
+        h("span", { class: "ch-go", "aria-hidden": "true", text: "→" })))));
   }
 
   /* ---------- Wiring ---------- */
@@ -2512,9 +2742,11 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   $("f-sort").addEventListener("change", e => { const [k, d] = e.target.value.split(":"); state.sort.key = k; state.sort.dir = d; renderRoster(); });
   $("card-close").addEventListener("click", () => card.close());
   $("recipe-close").addEventListener("click", () => $("recipe").close());
-  $("recipe").addEventListener("close", () => { if (location.hash.startsWith("#recipe/")) history.replaceState(null, "", location.pathname + location.search); });
-  card.addEventListener("close", () => { if (location.hash.startsWith("#member/")) history.replaceState(null, "", location.pathname + location.search); });
-  window.addEventListener("hashchange", openFromHash);
+  $("recipe").addEventListener("close", () => { if (location.hash.startsWith("#recipe/")) history.replaceState(null, "", pageHash()); });
+  card.addEventListener("close", () => { if (location.hash.startsWith("#member/")) history.replaceState(null, "", pageHash()); });
+  window.addEventListener("hashchange", () => route(false));
+  // Skip link: straight to the page's content without touching the address.
+  document.querySelector(".skip").addEventListener("click", e => { e.preventDefault(); $("main").focus(); });
   card.addEventListener("click", e => { if (e.target === card) card.close(); });
   // Keep "3 minutes ago" honest if the tab stays open.
   setInterval(() => { if (state.members.length) { renderStatus(); } }, 60000);
@@ -2539,42 +2771,20 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     applyTheme();
   });
 
-  // Underline the section you're reading in the bar, and keep it in view on narrow screens.
+  // Underline the page you're on in the bar, and keep it in view on narrow screens.
   const navLinks = [...document.querySelectorAll(".jump-links a")];
   function markNav(id) {
     navLinks.forEach(a => {
-      const on = a.getAttribute("href") === "#" + id;
-      if (!on) { a.removeAttribute("aria-current"); return; }
-      a.setAttribute("aria-current", "true");
+      if (a.getAttribute("href") !== "#" + id) { a.removeAttribute("aria-current"); return; }
+      a.setAttribute("aria-current", "page");
       const box = a.parentElement, left = a.offsetLeft - box.offsetLeft;
       if (left < box.scrollLeft || left + a.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollTo({ left: Math.max(0, left - 24) });
     });
   }
-  // The current section is the one whose top most recently passed just under the bar.
-  // Measured on scroll, so it holds whether sections stack or sit side by side.
-  const jumpBar = document.querySelector(".jump");
-  function spyNav() {
-    const line = jumpBar.getBoundingClientRect().bottom + 48;
-    let best = null, bestTop = -Infinity;
-    navLinks.forEach(a => {
-      const sec = document.querySelector(a.getAttribute("href"));
-      if (!sec || sec.hidden) return;
-      const top = sec.getBoundingClientRect().top;
-      if (top <= line && top > bestTop) { best = sec.id; bestTop = top; }
-    });
-    markNav(best);
-  }
-  // A clicked link stays underlined while the page scrolls to it.
-  let held = false, holdTimer = 0, spyQueued = false;
-  const release = () => { clearTimeout(holdTimer); holdTimer = setTimeout(() => { held = false; }, 250); };
-  navLinks.forEach(a => a.addEventListener("click", () => { held = true; markNav(a.getAttribute("href").slice(1)); release(); }));
-  addEventListener("scroll", () => {
-    if (held) { release(); return; }
-    if (spyQueued) return;
-    spyQueued = true;
-    requestAnimationFrame(() => { spyQueued = false; spyNav(); });
-  }, { passive: true });
-  addEventListener("resize", spyNav, { passive: true });
+  // Picking the page you're already on takes you back to its top.
+  document.querySelectorAll(".jump a").forEach(a => a.addEventListener("click", () => {
+    if (pageFor(a.getAttribute("href").slice(1)) === currentPage) scrollTo({ top: 0 });
+  }));
 
   const toTop = h("button", { class: "to-top", type: "button", hidden: true, "aria-label": "Back to top",
     onclick: () => { scrollTo({ top: 0 }); document.querySelector(".jump a.home").focus({ preventScroll: true }); } },
@@ -2587,11 +2797,13 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   // Norwegian. The same again, or the button in the corner, brings it back. Remembered per browser.
   const NORSK = {
     "Oddities": "Rariteter", "Crier": "Utroper", "Firsts": "Først", "Race": "Løpet", "Deeds": "Bragder",
-    "Kill counts": "Drapstall", "Friends": "Venner", "Makeup": "Laget", "Roster": "Medlemmer",
+    "Kill counts": "Drapstall", "Friends": "Venner", "Makeup": "Laget", "Roster": "Medlemmer", "Guild": "Laget",
+    "Contents": "Innhold", "The guild": "Laget vårt", "Deeds and honour": "Bragder og ære", "The Town Crier": "Utroperen",
     "Hall of oddities": "Rariteteskabinettet", "The Stryguard Town Crier": "Stryguard-utroperen",
     "Guild firsts": "Først til mølla", "The levelling race": "Det store nivåløpet", "Between us": "Dugnadsånd",
     "Recent deeds": "Siste bragder", "Boss kill counts": "Bossdrap, talt opp", "By boss": "Per boss", "By adventurer": "Per eventyrer", "Friends and companions": "Venner og turkamerater",
     "Who rides with us": "Hvem er med på tur", "Honor and crafts": "Ære og husflid",
+    "The guild’s fiercest fighters and finest crafters.": "Laugets tøffeste krigere og flinkeste håndverkere.",
     "The guild’s book of records, kept honestly by the Armory and refreshed every hour. Glory to the winners, condolences to the critters.":
       "Laugets rekordbok, ført ærlig av Armory og oppdatert hver time. Ære til vinnerne, kondolerer til smådyrene.",
     "Who got there before anyone else in Stryguard. Achievements carry their exact dates; the odder milestones are watched every hour and written down for good.":
@@ -2636,7 +2848,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
 
   // Swaps fixed English labels for Norwegian ones, and back. Safe to run after every render.
   function translate(on) {
-    document.querySelectorAll(".jump a, section > h2, section > .lede, .panel > h3, #sub, .tally dt, .shelf-title, .shelf-blurb, .tab-name").forEach(el => {
+    document.querySelectorAll(".jump a, section > h2, section > .lede, .page-title, .ch-title, .pg-title, .panel > h3, #sub, .tally dt, .shelf-title, .shelf-blurb, .tab-name").forEach(el => {
       if (on) {
         if (el.dataset.no === el.textContent) return;
         const no = NORSK[el.textContent]; if (!no) return;
@@ -2737,6 +2949,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   });
   try { if (localStorage.getItem("stryguard-norsk") === "1") setNorsk(true, false); } catch (e) { /* private window */ }
 
+  route(true);
   load();
 })();
 </script>

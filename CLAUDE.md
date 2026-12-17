@@ -81,9 +81,16 @@ addon/                     WoW addons (committed; not deployed): StryguardSkywat
   `py fetch_roster.py --probe "Old Iron"` and compare with `stryguard-probe.json`.
 - Achievement points are always 0 in Forever. Stat quantities are floats.
 
-## site/index.html sections
+## site/index.html pages and sections
 
-Nav tabs over these `<section>`s: `oddities` (hall of oddities / awards with crowns), `crier`
+Still one file, but each nav entry is its own page ("chapter"): `<div class="page" data-page="id">`
+wrappers, picked by the address hash (`PAGES`, `route()`, `showPage()`, `dressPage()`). No hash = front
+page (hero band + `renderContents()`: this week's Crier as a feature card, then a card per chapter with a
+live teaser). Section pages hide the hero, get a kicker ("Chapter IV") + big title + intro, and a
+prev/next pager. Pages: oddities, crier, firsts, race, guild (`makeup` + `totals`), deeds (`deeds` +
+`boards` side by side), trophies, friends, workshop, roster. A page with no visible section (no Crier
+edition, no history) drops out of the nav and contents. Old `#section` links open the page holding it;
+`#member/<slug>` and `#recipe/<id>` open roster/workshop plus the window. Sections inside: `oddities` (hall of oddities / awards with crowns), `crier`
 (Town Crier weekly edition, Sundays from 22 Nov 2026), `firsts` (guild firsts: milestones +
 Armory-dated achievements), `race` (levelling race, incl. Total XP view), `makeup`, `totals`,
 `deeds` (recent achievements feed), `boards`, `trophies` ("most kills of a single boss" top 10 +
