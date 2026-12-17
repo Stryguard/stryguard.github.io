@@ -564,9 +564,22 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   --live: #2E8B3E; --stale: #B4560A;
   --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a;
 }
-/* One palette for now, so the light/dark switch has nothing to do. */
-:root[data-look] .theme-btn { display: none; }
+/* Codex by candlelight: dark leather and parchment-coloured ink. Warm brown, not black,
+   so text keeps plenty of contrast without glaring. Only on when the reader picks Dark. */
+:root[data-look="codex"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #2E2720; --surface: #383028; --surface-2: #433930; --ink: #F1E7D2; --muted: #C9B898;
+  --rule: #5E5040; --track: #4C4135; --accent: #E59C85; --on-accent: #2A1F14;
+  --banner: #4E1A12; --trim: #C9A04A; --band-ink: #F8EEDB; --band-muted: rgba(248,238,219,.85);
+  --focus: #8AB4FF; --danger: #F08A8A; --swatch-edge: rgba(255,255,255,.3);
+  --q-poor: #A8A8A8; --q-uncommon: #5FD150; --q-rare: #6AAEFF; --q-epic: #C08AFF; --q-legendary: #FFA552;
+  --st-hated: #F07070; --st-unfriendly: #F0A050; --st-neutral: #E2C24A; --st-friendly: #6CCB5F;
+  --st-honored: #4FD1A5; --st-revered: #6FA8FF; --st-exalted: #C39BFF;
+  --live: #5FD06F; --stale: #F0A050;
+  --series-1: #4C94EA; --series-2: #E8743F; --series-3: #2BBE88;
+}
 [data-look="codex"] body { background: radial-gradient(1200px 800px at 50% -10%, #F6EEDB, transparent 70%), var(--bg); }
+[data-look="codex"][data-theme="dark"] body { background: radial-gradient(1200px 800px at 50% -10%, #3B3229, transparent 70%), var(--bg); }
 [data-look="codex"] h2 { font-size: 40px; font-weight: 700; font-style: italic; }
 [data-look="codex"] h2::before { content: "✦ "; color: var(--accent); font-style: normal; font-size: .55em; vertical-align: .3em; }
 [data-look="codex"] .lede { font-style: italic; }
@@ -735,7 +748,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     <a href="#roster">Roster</a>
     </div>
     <span class="live" id="live"></span>
-    <button class="theme-btn" type="button" id="theme-btn"><span class="ico" aria-hidden="true">◐</span><span class="lbl">Auto</span></button>
+    <button class="theme-btn" type="button" id="theme-btn"><span class="ico" aria-hidden="true">☀</span><span class="lbl">Light</span></button>
   </div>
 </nav>
 </div>
@@ -2507,9 +2520,10 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   setInterval(() => { if (state.members.length) { renderStatus(); } }, 60000);
 
   /* ---------- Reading comfort: theme, where-am-I, back to top ---------- */
-  const THEMES = [["auto", "◐", "Auto"], ["light", "☀", "Light"], ["dark", "☾", "Dark"]];
-  let theme = "auto";
-  try { theme = localStorage.getItem("stryguard-theme") || "auto"; } catch (e) { /* private window */ }
+  // Light parchment by default; Dark is the candlelit codex.
+  const THEMES = [["light", "☀", "Light"], ["dark", "☾", "Dark"]];
+  let theme = "light";
+  try { theme = localStorage.getItem("stryguard-theme") === "dark" ? "dark" : "light"; } catch (e) { /* private window */ }
   function applyTheme() {
     const root = document.documentElement, [, ico, label] = THEMES.find(x => x[0] === theme) || THEMES[0];
     if (theme === "light" || theme === "dark") root.setAttribute("data-theme", theme); else root.removeAttribute("data-theme");

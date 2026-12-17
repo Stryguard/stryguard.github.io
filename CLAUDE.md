@@ -25,7 +25,8 @@ The user runs the guild.
   (theme, Norwegian mode), always in try/catch.
 - **Design:** "Codex" look (parchment + oxblood, Cormorant Garamond / Alegreya / Grenze Gotisch).
   Full-width rows in reading order on desktop, single column on phone, low clutter, no boxes in
-  boxes. Light and dark themes.
+  boxes. Light (parchment, default) and Dark ("candlelit codex": warm brown, not black) via the
+  ☀/☾ button in the nav bar; choice kept in `localStorage` (`stryguard-theme`). No "auto" mode.
 - Commit or push only when asked. Exception: when the user asks for a new feature, commit and push it
   once it is built and checked (pull --rebase first).
 
