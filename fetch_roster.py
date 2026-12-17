@@ -41,6 +41,7 @@ players have found works, so field names may change without notice.
 """
 import base64
 import getpass
+import http.client
 import json
 import os
 import re
@@ -141,9 +142,13 @@ class Api:
                 if e.code in (401, 403):
                     sys.exit(f"Blizzard refused {path} (HTTP {e.code}). The token may have expired; run the script again.")
                 raise
-            except urllib.error.URLError as e:
+            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException, ValueError) as e:
+                # Network hiccups (timeouts, dropped connections, half-read answers): retry, and for
+                # optional data give up quietly instead of failing the whole run.
                 if attempt == 3:
-                    sys.exit(f"Couldn't reach Blizzard's API: {e.reason}")
+                    if not strict:
+                        return None
+                    sys.exit(f"Couldn't reach Blizzard's API: {getattr(e, 'reason', e)}")
                 time.sleep(1.5 * (attempt + 1))
         return None
 
