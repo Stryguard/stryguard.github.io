@@ -18,9 +18,9 @@ The user runs the guild.
 - **Standard library only** for `fetch_roster.py` and `addon/tools/make_maps.py`.
 - **Site page rules:** `site/index.html` stays one self-contained file. It fetches only its own
   JSON files (`data/stryguard-roster.json`, `guild.json`, `firsts.json`, `history.json`,
-  `milestones.json`). Only other outside resources: Google Fonts, and member-card portraits as
-  `<img>` from `https://render.worldofwarcraft.com/` (checked against `PORTRAIT_HOST`, falls back
-  to an initial on error). Data values go in via
+  `milestones.json`). Only other outside resources: Google Fonts, and member-card portraits and
+  workshop item icons as `<img>` from `https://render.worldofwarcraft.com/` (checked against
+  `PORTRAIT_HOST`; portraits fall back to an initial, icons to a blank tile). Data values go in via
   `textContent` (the `h()` helper), never `innerHTML`. `localStorage` is only for viewer prefs
   (theme, Norwegian mode), always in try/catch.
 - **Design:** "Codex" look (parchment + oxblood, Cormorant Garamond / Alegreya / Grenze Gotisch).
@@ -64,9 +64,11 @@ addon/                     WoW addons (committed; not deployed): StryguardSkywat
   `/encounters/*` and the journal API are empty on Forever. `fun.clears` = dungeon clears + raid boss kills
   from the Spelunker (cat 15593) / Conqueror (cat 15594) achievement criteria. Those are ACCOUNT-WIDE: the
   site drops a character's clears if they include a place >5 levels above them or copy a higher character.
-- Top-level `recipe_book` {recipe id: name, item, prof, cat, makes, reagents, learned}: ~630 static
+- Top-level `recipe_book` {recipe id: name, item, prof, cat, makes, reagents, learned, quality, icon}: ~630 static
   `/data/wow/recipe/{id}` calls (8 threads) + skill-tier categories + an item search of recipe items
-  (`item_class.id=9`, paged by id; "learned" = a Pattern:/Plans:/Formula:/... item teaches it). Adds ~25 s.
+  (`item_class.id=9`, paged by id; "learned" = a Pattern:/Plans:/Formula:/... item teaches it).
+  `quality`/`icon` come from `/data/wow/item/{id}` + `/data/wow/media/item/{id}` of the crafted item
+  (enchants: `/data/wow/media/recipe/{id}`, quality ""). Recipe book adds ~90 s in all.
 - Flags: `--out DIR`, `--no-fun`, `--debug`, `--probe "Name"`, `--ledger FILE`,
   `--milestones FILE`, `--history FILE`.
 - Local run:
@@ -86,7 +88,7 @@ Armory-dated achievements), `race` (levelling race, incl. Total XP view), `makeu
 `deeds` (recent achievements feed), `boards`, `trophies` ("most kills of a single boss" top 10 +
 a lookup of every dungeon (last boss only, the one the Armory counts) and raid (every boss): `DUNGEONS`/`RAIDS` constants, from the ForeverDungeonJournal addon
 and the Spelunker/Conqueror achievements), `friends` (pets/mounts), `workshop` (profession tabs; "learned from recipes" before
-"from the trainer", split by the game's categories; click an item for a recipe window with crafters and
+"from the trainer", split by the game's categories; item icons, names in quality colours, A–Z or Rarity sort within each category; click an item for a recipe window with crafters and
 reagents, `#recipe/<id>` deep links; search covers items, reagents, crafters), `roster` (sortable, member card dialog, `#hash` deep
 links). Extras: secret Norwegian mode (`toggleNorsk`), theme picker, snowfall/party toasts.
 

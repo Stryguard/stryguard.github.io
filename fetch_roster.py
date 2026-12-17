@@ -273,21 +273,44 @@ def recipe_book(api, tiers, prof_of, names):
     ids = sorted(prof_of)
     with ThreadPoolExecutor(max_workers=8) as pool:
         details = dict(zip(ids, pool.map(lambda i: api.get(f"/data/wow/recipe/{i}", namespace="static", strict=False), ids)))
+    made_item = {i: (details.get(i) or {}).get("crafted_item") or (details.get(i) or {}).get("alliance_crafted_item")
+                 or (details.get(i) or {}).get("horde_crafted_item") or {} for i in ids}
+    item_ids = sorted({it["id"] for it in made_item.values() if isinstance(it.get("id"), int)})
+    no_item = [i for i in ids if not isinstance(made_item[i].get("id"), int)]
+
+    def item_look(iid):  # (quality, icon) of a crafted item
+        it = api.get(f"/data/wow/item/{iid}", namespace="static", strict=False) or {}
+        return ((it.get("quality") or {}).get("type") or "").lower(), media_icon(api.get(f"/data/wow/media/item/{iid}", namespace="static", strict=False))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        looks = dict(zip(item_ids, pool.map(item_look, item_ids)))
+        # Enchants make no item: use the recipe's own icon.
+        recipe_icons = dict(zip(no_item, pool.map(lambda i: media_icon(api.get(f"/data/wow/media/recipe/{i}", namespace="static", strict=False)), no_item)))
     taught = taught_by_items(api)
     book = {}
     for i in ids:
         d = details.get(i) or {}
         made = d.get("crafted_quantity") or {}
         makes = made.get("value") or made.get("minimum") or 1
-        item = text(d.get("crafted_item") or d.get("alliance_crafted_item") or d.get("horde_crafted_item"))
+        item = text(made_item[i])
         name = text(d) or names.get(i, "")
+        quality, icon = looks.get(made_item[i].get("id"), ("", recipe_icons.get(i, "")))
         book[str(i)] = {
             "name": name, "item": item if item != name else "", "prof": prof_of[i], "cat": category.get(i, ""),
             "makes": int(makes) if float(makes).is_integer() else makes,
             "reagents": [[text(x.get("reagent")), x.get("quantity")] for x in d.get("reagents") or [] if text(x.get("reagent"))],
             "learned": name.lower() in taught or (item or "").lower() in taught,
+            "quality": quality, "icon": icon,
         }
     return book
+
+
+def media_icon(media):
+    """The icon URL from a /data/wow/media/... answer, or ""."""
+    for a in (media or {}).get("assets") or []:
+        if a.get("key") == "icon" and isinstance(a.get("value"), str):
+            return a["value"]
+    return ""
 
 
 def slugify(*parts):

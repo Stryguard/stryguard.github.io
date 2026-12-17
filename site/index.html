@@ -470,8 +470,13 @@ dialog::backdrop { background: rgba(8, 11, 18, .6); -webkit-backdrop-filter: blu
 .ws-cat h5 { margin: 16px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .ws-items { list-style: none; margin: 0; padding: 0; }
 .ws-item { display: flex; justify-content: space-between; gap: 10px; width: 100%; min-height: 36px; padding: 6px 0; border: 0; border-bottom: 1px dotted var(--rule); background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
-.ws-item:hover .ws-n, .ws-item:focus-visible .ws-n { text-decoration: underline; color: var(--accent, var(--ink)); }
+.ws-item:hover .ws-n, .ws-item:focus-visible .ws-n { text-decoration: underline; }
+.ws-item:hover .ws-n:not([class*="q-"]), .ws-item:focus-visible .ws-n:not([class*="q-"]) { color: var(--accent, var(--ink)); }
 .ws-item .k { color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+.ws-l { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.ws-icon { flex: none; width: 24px; height: 24px; border-radius: 3px; border: 1px solid var(--rule); background: var(--surface-2); object-fit: cover; }
+.ws-icon.big { width: 40px; height: 40px; vertical-align: middle; margin-right: 12px; border-radius: 5px; }
+.toolbar .race-sort { flex: none; }
 .ws-results { display: grid; gap: 16px; }
 .ws-block .ws-kind { font-size: 18px; margin: 14px 0 0; }
 .ws-list { list-style: none; margin: 0; padding: 0; }
@@ -815,6 +820,10 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     <p class="lede" id="workshop-lede"></p>
     <div class="toolbar">
       <input type="search" id="wq" placeholder="Search items, ingredients or crafters" aria-label="Search items, ingredients or crafters">
+      <div class="race-sort" role="group" aria-label="Sort recipes" id="ws-sort">
+        <button type="button" data-sort="name" aria-pressed="true">A–Z</button>
+        <button type="button" data-sort="rarity" aria-pressed="false">Rarity</button>
+      </div>
     </div>
     <div id="workshop-body"></div>
   </section>
@@ -937,7 +946,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     members: [], guild: {}, fetchedAt: null, faction: "", enemy: "Horde",
     catalog: [], milestones: {}, ledger: {}, history: {}, crowns: [], firstsLog: [],
     sort: { key: "level", dir: "desc" },
-    workshop: { q: "" }, recipeBook: {},
+    workshop: { q: "", sort: "name" }, recipeBook: {},
     filter: { q: "", cls: "", role: "", mainsOnly: false }
   };
 
@@ -2182,6 +2191,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
           const name = str(b.name) || (typeof e === "number" ? "" : str(e));
           if (!name) return;
           r = { key, name, show: str(b.item) || name, prof: str(b.prof) || prof, cat: str(b.cat) || "Other", learned: b.learned === true,
+            quality: str(b.quality).toLowerCase(), icon: str(b.icon),
             makes: num(b.makes) || 1, reagents: Array.isArray(b.reagents) ? b.reagents.filter(x => Array.isArray(x) && x[0]) : [], makers: [] };
           recipeIndex.set(key, r);
         }
@@ -2191,6 +2201,20 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     const all = [...recipeIndex.values()];
     all.forEach(r => r.makers.sort((a, b) => b.skill - a.skill || fullName(a.m).localeCompare(fullName(b.m))));
     return all.sort((a, b) => a.show.localeCompare(b.show));
+  }
+
+  // Best first: legendary, epic, rare, uncommon, common, poor, then enchants (they make no item).
+  const QUALITY_RANK = { legendary: 0, epic: 1, rare: 2, uncommon: 3, common: 4, poor: 5 };
+  const qualityRank = r => r.quality in QUALITY_RANK ? QUALITY_RANK[r.quality] : 6;
+  const byWorkshopSort = (a, b) => (state.workshop.sort === "rarity" ? qualityRank(a) - qualityRank(b) : 0) || a.show.localeCompare(b.show);
+  const qualityClass = r => r.quality && r.quality !== "common" ? "q-" + r.quality : "";
+  // The crafted item's icon (Blizzard's render host only); a blank tile if it's missing or fails.
+  function itemIcon(r, big) {
+    const cls = "ws-icon" + (big ? " big" : "");
+    if (!r.icon.startsWith(PORTRAIT_HOST)) return h("span", { class: cls, "aria-hidden": "true" });
+    const img = h("img", { class: cls, src: r.icon, alt: "", loading: "lazy", width: big ? 40 : 24, height: big ? 40 : 24 });
+    img.addEventListener("error", () => img.replaceWith(h("span", { class: cls, "aria-hidden": "true" })));
+    return img;
   }
 
   // One profession's recipes: the found ones first, then the trainer's, each split into the game's own categories.
@@ -2206,10 +2230,10 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
         tagLearned ? null : h("p", { class: "small ws-blurb", text: blurb }),
         h("div", { class: "ws-cats" }, names.map(c => h("div", { class: "ws-cat" },
           h("h5", { text: c }),
-          h("ul", { class: "ws-items" }, cats.get(c).map(r => h("li", null,
+          h("ul", { class: "ws-items" }, cats.get(c).slice().sort(byWorkshopSort).map(r => h("li", null,
             h("button", { class: "ws-item", type: "button", onclick: () => openRecipe(r),
               title: plural(r.makers.length, "crafter", "crafters") + " can make this" },
-              h("span", { class: "ws-n", text: r.show }), r.makers.length > 1 ? h("span", { class: "k", text: " " + r.makers.length }) : null))))))));
+              h("span", { class: "ws-l" }, itemIcon(r), h("span", { class: "ws-n " + qualityClass(r), text: r.show })), r.makers.length > 1 ? h("span", { class: "k", text: " " + r.makers.length }) : null))))))));
     });
     return out;
   }
@@ -2246,8 +2270,8 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   // The recipe window: who can make it, and what it takes.
   function openRecipe(r) {
     const dlg = $("recipe");
-    $("recipe-name").textContent = r.show;
-    $("recipe-meta").textContent = [r.prof, r.cat !== "Other" ? r.cat : "", r.learned ? "learned from a recipe" : "taught by the trainer",
+    $("recipe-name").replaceChildren(itemIcon(r, true), h("span", { class: qualityClass(r), text: r.show }));
+    $("recipe-meta").textContent = [r.prof, r.cat !== "Other" ? r.cat : "", r.quality ? r.quality[0].toUpperCase() + r.quality.slice(1) : "", r.learned ? "learned from a recipe" : "taught by the trainer",
       r.makes > 1 ? "makes " + r.makes : ""].filter(Boolean).join(" · ");
     const body = $("recipe-body"); body.replaceChildren();
     if (r.name !== r.show) body.append(h("p", { class: "small", style: "margin:14px 0 0", text: "Recipe: " + r.name }));
@@ -2463,6 +2487,12 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
   $("f-role").append(h("option", { value: "none" }, "No role set"));
   $("q").addEventListener("input", e => { state.filter.q = e.target.value; renderRoster(); });
   $("wq").addEventListener("input", e => { state.workshop.q = e.target.value; renderWorkshop(); });
+  $("ws-sort").addEventListener("click", e => {
+    const b = e.target.closest("button[data-sort]"); if (!b) return;
+    state.workshop.sort = b.dataset.sort;
+    $("ws-sort").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    renderWorkshop();
+  });
   $("f-class").addEventListener("change", e => { state.filter.cls = e.target.value; renderRoster(); });
   $("f-role").addEventListener("change", e => { state.filter.role = e.target.value; renderRoster(); });
   $("f-mains").addEventListener("change", e => { state.filter.mainsOnly = e.target.checked; renderRoster(); });
