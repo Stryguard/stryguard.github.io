@@ -240,7 +240,12 @@
    "before_records": false
   },
   "burned-5": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Sigmund Ashvane"
+   ],
+   "at": 1797561345524,
+   "before_records": false
   },
   "horde-100": {
    "state": "claimed",
