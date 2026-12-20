@@ -283,9 +283,10 @@ def recipe_book(api, tiers, prof_of, names):
     item_ids = sorted({it["id"] for it in made_item.values() if isinstance(it.get("id"), int)})
     no_item = [i for i in ids if not isinstance(made_item[i].get("id"), int)]
 
-    def item_look(iid):  # (quality, icon) of a crafted item
+    def item_look(iid):  # (quality, icon, tooltip lines) of a crafted item
         it = api.get(f"/data/wow/item/{iid}", namespace="static", strict=False) or {}
-        return ((it.get("quality") or {}).get("type") or "").lower(), media_icon(api.get(f"/data/wow/media/item/{iid}", namespace="static", strict=False))
+        return (((it.get("quality") or {}).get("type") or "").lower(),
+                media_icon(api.get(f"/data/wow/media/item/{iid}", namespace="static", strict=False)), item_tip(it))
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         looks = dict(zip(item_ids, pool.map(item_look, item_ids)))
@@ -299,15 +300,52 @@ def recipe_book(api, tiers, prof_of, names):
         makes = made.get("value") or made.get("minimum") or 1
         item = text(made_item[i])
         name = text(d) or names.get(i, "")
-        quality, icon = looks.get(made_item[i].get("id"), ("", recipe_icons.get(i, "")))
+        quality, icon, tip = looks.get(made_item[i].get("id"), ("", recipe_icons.get(i, ""), []))
+        if not tip and text(d.get("description")):  # enchants: the recipe says what it does
+            tip = [[text(d.get("description")), "use"]]
         book[str(i)] = {
             "name": name, "item": item if item != name else "", "prof": prof_of[i], "cat": category.get(i, ""),
             "makes": int(makes) if float(makes).is_integer() else makes,
             "reagents": [[text(x.get("reagent")), x.get("quantity")] for x in d.get("reagents") or [] if text(x.get("reagent"))],
             "learned": name.lower() in taught or (item or "").lower() in taught,
-            "quality": quality, "icon": icon,
+            "quality": quality, "icon": icon, "tip": tip,
         }
     return book
+
+
+def item_tip(item):
+    """An item's tooltip as [text, kind] lines, kind "" (plain), "use" (green effects: Use:, Equip:,
+    bonus stats) or "flavor" (the quoted text at the bottom). Sell price and durability are left out."""
+    p = (item or {}).get("preview_item") or {}
+    lines = []
+
+    def add(s, kind=""):
+        s = text(s).strip()
+        if s:
+            lines.append([s, kind])
+
+    add((p.get("binding") or {}).get("name"))
+    slot = (p.get("inventory_type") or {})
+    kind_of = [] if slot.get("type") in (None, "NON_EQUIP") else [text(slot)]
+    if not p.get("is_subclass_hidden") and text(p.get("item_subclass")) not in kind_of:
+        kind_of.append(text(p.get("item_subclass")))
+    bag = (p.get("container_slots") or {}).get("display_string")  # "6 Slot Bag" says it all
+    add(bag or " · ".join(x for x in kind_of if x))
+    weapon = p.get("weapon") or {}
+    add(" · ".join(x for x in [(weapon.get("damage") or {}).get("display_string"),
+                               (weapon.get("attack_speed") or {}).get("display_string")] if x))
+    add((weapon.get("dps") or {}).get("display_string"))
+    add(((p.get("armor") or {}).get("display") or {}).get("display_string"))
+    for s in p.get("stats") or []:
+        add((s.get("display") or {}).get("display_string"), "use" if s.get("is_equip_bonus") else "")
+    for s in p.get("spells") or []:
+        add(s.get("description"), "use")
+    req = p.get("requirements") or {}
+    for k in ("level", "skill", "reputation"):
+        add((req.get(k) or {}).get("display_string"))
+    if text(p.get("description")):
+        add('"' + text(p.get("description")).strip('"') + '"', "flavor")
+    return lines
 
 
 def media_icon(media):

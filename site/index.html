@@ -536,6 +536,10 @@ dialog::backdrop { background: rgba(8, 11, 18, .6); -webkit-backdrop-filter: blu
 .ws-list .qty { min-width: 3em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ws-list li:has(.qty) { justify-content: flex-start; }
 .recipe-head { grid-template-columns: 1fr auto; }
+.ws-tip { margin: 16px 0 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--rule); line-height: 1.35; }
+.ws-tip p { margin: 3px 0; }
+.ws-tip .tip-use { color: var(--q-uncommon); }
+.ws-tip .tip-flavor { color: var(--st-neutral); font-style: italic; }
 .gear { list-style: none; margin: 0; padding: 0; columns: 2 220px; column-gap: 24px; font-size: 16px; }
 .gear li { break-inside: avoid; padding: 3px 0; border-bottom: 1px dotted var(--rule); }
 .gear .slot { color: var(--muted); font-size: 14px; display: inline-block; min-width: 76px; }
@@ -2293,6 +2297,7 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
           if (!name) return;
           r = { key, name, show: str(b.item) || name, prof: str(b.prof) || prof, cat: str(b.cat) || "Other", learned: b.learned === true,
             quality: str(b.quality).toLowerCase(), icon: str(b.icon),
+            tip: Array.isArray(b.tip) ? b.tip.filter(x => Array.isArray(x) && str(x[0])) : [],
             makes: num(b.makes) || 1, reagents: Array.isArray(b.reagents) ? b.reagents.filter(x => Array.isArray(x) && x[0]) : [], makers: [] };
           recipeIndex.set(key, r);
         }
@@ -2351,8 +2356,8 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     if (!all.length) return;
     const profs = [...new Set(all.map(r => r.prof))].sort((a, b) => a.localeCompare(b));
     if (q) {
-      // Searching looks through every profession at once: names, ingredients and crafters.
-      const hit = r => [r.show, r.name, ...r.reagents.map(x => x[0]), ...r.makers.map(x => fullName(x.m))].some(t => str(t).toLowerCase().includes(q));
+      // Searching looks through every profession at once: names, what it does, ingredients and crafters.
+      const hit = r => [r.show, r.name, ...r.tip.map(x => x[0]), ...r.reagents.map(x => x[0]), ...r.makers.map(x => fullName(x.m))].some(t => str(t).toLowerCase().includes(q));
       const blocks = profs.map(p => {
         const list = all.filter(r => r.prof === p && hit(r));
         return list.length ? h("div", { class: "panel ws-block" },
@@ -2368,7 +2373,8 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
     })));
   }
 
-  // The recipe window: who can make it, and what it takes.
+  const TIP_KIND = { use: "tip-use", flavor: "tip-flavor" };
+  // The recipe window: what it does, who can make it, and what it takes.
   function openRecipe(r) {
     const dlg = $("recipe");
     $("recipe-name").replaceChildren(itemIcon(r, true), h("span", { class: qualityClass(r), text: r.show }));
@@ -2376,6 +2382,9 @@ footer .emblem { font-family: var(--display); font-size: 28px; color: var(--ink)
       r.makes > 1 ? "makes " + r.makes : ""].filter(Boolean).join(" · ");
     const body = $("recipe-body"); body.replaceChildren();
     if (r.name !== r.show) body.append(h("p", { class: "small", style: "margin:14px 0 0", text: "Recipe: " + r.name }));
+    // What the item does, as its in-game tooltip reads (enchants: the recipe's own description).
+    if (r.tip.length) body.append(h("div", { class: "ws-tip" },
+      r.tip.map(([t, kind]) => h("p", { class: TIP_KIND[kind] || "", text: str(t) }))));
     body.append(h("h3", { text: "Who can make it" }),
       h("ul", { class: "ws-list" }, r.makers.map(x => h("li", null,
         h("span", { class: "winner" }, swatch(x.m.cls), " ",

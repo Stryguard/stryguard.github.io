@@ -65,11 +65,13 @@ addon/                     WoW addons (committed; not deployed): StryguardSkywat
   `/encounters/*` and the journal API are empty on Forever. `fun.clears` = dungeon clears + raid boss kills
   from the Spelunker (cat 15593) / Conqueror (cat 15594) achievement criteria. Those are ACCOUNT-WIDE: the
   site drops a character's clears if they include a place >5 levels above them or copy a higher character.
-- Top-level `recipe_book` {recipe id: name, item, prof, cat, makes, reagents, learned, quality, icon}: ~630 static
+- Top-level `recipe_book` {recipe id: name, item, prof, cat, makes, reagents, learned, quality, icon, tip}: ~790 static
   `/data/wow/recipe/{id}` calls (8 threads) + skill-tier categories + an item search of recipe items
   (`item_class.id=9`, paged by id; "learned" = a Pattern:/Plans:/Formula:/... item teaches it).
   `quality`/`icon` come from `/data/wow/item/{id}` + `/data/wow/media/item/{id}` of the crafted item
-  (enchants: `/data/wow/media/recipe/{id}`, quality ""). Recipe book adds ~90 s in all.
+  (enchants: `/data/wow/media/recipe/{id}`, quality ""). `tip` = tooltip lines `[text, kind]` (kind "", "use" green,
+  "flavor") from the item's `preview_item` (`item_tip()`: binding, slot, damage, armor, stats, Use:/Equip:, requirements);
+  enchants use the recipe's `description`. Recipe book adds ~90 s in all.
 - Flags: `--out DIR`, `--no-fun`, `--debug`, `--probe "Name"`, `--ledger FILE`,
   `--milestones FILE`, `--history FILE`.
 - Local run:
@@ -96,8 +98,8 @@ Armory-dated achievements), `race` (levelling race, incl. Total XP view), `makeu
 `deeds` (recent achievements feed), `boards`, `trophies` ("most kills of a single boss" top 10 +
 a lookup of every dungeon (last boss only, the one the Armory counts) and raid (every boss): `DUNGEONS`/`RAIDS` constants, from the ForeverDungeonJournal addon
 and the Spelunker/Conqueror achievements), `friends` (pets/mounts), `workshop` (profession tabs; "learned from recipes" before
-"from the trainer", split by the game's categories; item icons, names in quality colours, A–Z or Rarity sort within each category; click an item for a recipe window with crafters and
-reagents, `#recipe/<id>` deep links; search covers items, reagents, crafters), `roster` (sortable, member card dialog, `#hash` deep
+"from the trainer", split by the game's categories; item icons, names in quality colours, A–Z or Rarity sort within each category; click an item for a recipe window with its tooltip (what it does), crafters and
+reagents, `#recipe/<id>` deep links; search covers items, tooltip text, reagents, crafters), `roster` (sortable, member card dialog, `#hash` deep
 links). Extras: secret Norwegian mode (`toggleNorsk`), theme picker, snowfall/party toasts.
 
 Entry points: `load()` -> `buildMembers(roster, guild)` -> `render()` calls each `renderX()`.
