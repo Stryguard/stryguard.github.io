@@ -297,7 +297,8 @@ def recipe_book(api, tiers, prof_of, names):
     for i in ids:
         d = details.get(i) or {}
         made = d.get("crafted_quantity") or {}
-        makes = made.get("value") or made.get("minimum") or 1
+        # Enchants make no item; their crafted_quantity is the effect's size (16 spell power), not a count.
+        makes = (made.get("value") or made.get("minimum") or 1) if i not in no_item else 1
         item = text(made_item[i])
         name = text(d) or names.get(i, "")
         quality, icon, tip = looks.get(made_item[i].get("id"), ("", recipe_icons.get(i, ""), []))
