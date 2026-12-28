@@ -320,7 +320,12 @@
    "before_records": false
   },
   "hugs-10": {
-   "state": "open"
+   "state": "claimed",
+   "who": [
+    "Sigmund Ashvane"
+   ],
+   "at": 1798422634490,
+   "before_records": false
   },
   "hugs-50": {
    "state": "open"
