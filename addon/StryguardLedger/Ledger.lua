@@ -19,6 +19,7 @@ local KEEP = 200          -- sales kept in the log
 local CUT = 0.05          -- the auction house's cut at a faction auction house
 local MAIL_DAYS = 30      -- auction mail lasts 30 days
 local LATE = 2 * 3600     -- after this long, a sale's mail must have come
+local DELAY = 3600        -- sale mail comes an hour after the sale
 
 local f, rows, mailText, wayText, totalText, hintText
 local popupLater = false
@@ -58,6 +59,7 @@ local function Init()
     DB.seen = DB.seen or {}         -- sale mails already counted: { k, a }
     DB.opts = DB.opts or {}
     if DB.opts.popup == nil then DB.opts.popup = true end
+    if DB.opts.remind == nil then DB.opts.remind = true end
 end
 
 local function AddSale(sale)
@@ -70,15 +72,31 @@ local function AddSale(sale)
     while #DB.sales > KEEP do table.remove(DB.sales) end
 end
 
+-- Seconds until a sale's mail is due (0 or less: it should be there now).
+local function DueIn(s)
+    return s.t + DELAY - time()
+end
+
+-- 42:17 (60:00 at most, unless the clock was changed).
+local function Clock(secs)
+    secs = math.max(0, math.floor(secs))
+    if secs > DELAY then
+        return ("%d:%02d:%02d"):format(math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60)
+    end
+    return ("%d:%02d"):format(math.floor(secs / 60), secs % 60)
+end
+
 local function OnTheWay()
-    local sum, n, unknown = 0, 0, 0
+    local sum, n, unknown, soonest = 0, 0, 0, nil
     for _, s in ipairs(DB.sales) do
         if s.pending then
             n = n + 1
             if s.price then sum = sum + Net(s.price) else unknown = unknown + 1 end
+            local left = DueIn(s)
+            if left > 0 and (not soonest or left < soonest) then soonest = left end
         end
     end
-    return sum, n, unknown
+    return sum, n, unknown, soonest
 end
 
 -- The window -------------------------------------------------------------------------------
@@ -109,14 +127,21 @@ local function RowTip(row)
             GameTooltip:AddLine("The real price shows when the mail comes.", 0.6, 0.6, 0.6, true)
         end
     end
-    if s.pending then GameTooltip:AddLine("Mail still on its way.", 0.4, 0.8, 1) end
+    if s.pending then
+        local left, due = DueIn(s), date("%H:%M", s.t + DELAY)
+        if left > 0 then
+            GameTooltip:AddLine(("Mail due at %s, in %s."):format(due, Clock(left)), 0.4, 0.8, 1)
+        else
+            GameTooltip:AddLine(("Mail was due at %s: it should be in your mailbox."):format(due), 0.4, 1, 0.4, true)
+        end
+    end
     GameTooltip:Show()
 end
 
 local function Build()
     if f then return end
     f = CreateFrame("Frame", "StryguardLedgerFrame", UIParent, "BackdropTemplate")
-    f:SetSize(340, 104 + ROWS * 18)
+    f:SetSize(380, 104 + ROWS * 18)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
@@ -152,7 +177,7 @@ local function Build()
     rows = {}
     for i = 1, ROWS do
         local r = CreateFrame("Frame", nil, f)
-        r:SetSize(320, 18)
+        r:SetSize(360, 18)
         r:SetPoint("TOPLEFT", 10, -32 - (i - 1) * 18)
         r:EnableMouse(true)
         r:SetScript("OnEnter", RowTip)
@@ -164,34 +189,38 @@ local function Build()
         r.price = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.price:SetPoint("RIGHT", 0, 0)
         r.price:SetJustifyH("RIGHT")
+        r.timer = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.timer:SetPoint("RIGHT", r.price, "LEFT", -6, 0)
+        r.timer:SetWidth(40)
+        r.timer:SetJustifyH("RIGHT")
         r.item = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r.item:SetPoint("LEFT", r.when, "RIGHT", 2, 0)
-        r.item:SetPoint("RIGHT", r.price, "LEFT", -6, 0)
+        r.item:SetPoint("RIGHT", r.timer, "LEFT", -4, 0)
         r.item:SetJustifyH("LEFT")
         r.item:SetWordWrap(false)
         rows[i] = r
     end
     hintText = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hintText:SetPoint("TOP", 0, -40)
-    hintText:SetWidth(300)
+    hintText:SetWidth(340)
     hintText:SetText("Nothing sold yet. Open your Auctions tab once so the ledger knows your prices.")
 
     local line = f:CreateTexture(nil, "ARTWORK")
     line:SetColorTexture(0.55, 0.45, 0.25, 0.6)
-    line:SetSize(320, 1)
+    line:SetSize(360, 1)
     line:SetPoint("TOPLEFT", 10, -36 - ROWS * 18)
 
     mailText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     mailText:SetPoint("TOPLEFT", 10, -44 - ROWS * 18)
-    mailText:SetWidth(320)
+    mailText:SetWidth(360)
     mailText:SetJustifyH("LEFT")
     wayText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     wayText:SetPoint("TOPLEFT", mailText, "BOTTOMLEFT", 0, -4)
-    wayText:SetWidth(320)
+    wayText:SetWidth(360)
     wayText:SetJustifyH("LEFT")
     totalText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     totalText:SetPoint("TOPLEFT", wayText, "BOTTOMLEFT", 0, -4)
-    totalText:SetWidth(320)
+    totalText:SetWidth(360)
     totalText:SetJustifyH("LEFT")
 
     f:SetScript("OnShow", function() Refresh() end)
@@ -221,6 +250,12 @@ function Refresh()
             else
                 r.price:SetText("|cffaaaaaaprice in mail|r")
             end
+            if s.pending then
+                local left = DueIn(s)
+                r.timer:SetText(left > 0 and ("|cff66ccff%s|r"):format(Clock(left)) or "|cff40ff40due|r")
+            else
+                r.timer:SetText("")
+            end
             r:Show()
         else
             r:Hide()
@@ -228,7 +263,7 @@ function Refresh()
     end
     hintText:SetShown(#DB.sales == 0)
 
-    local way, n, unknown = OnTheWay()
+    local way, n, unknown, soonest = OnTheWay()
     local m = DB.mail
     if m then
         mailText:SetText(("In the mailbox: %s"):format(Money(m.total)))
@@ -241,7 +276,8 @@ function Refresh()
     end
     if n > 0 then
         local more = unknown > 0 and (" + %d unpriced"):format(unknown) or ""
-        wayText:SetText(("On its way: about %s from %d sale%s%s"):format(Money(way), n, n == 1 and "" or "s", more))
+        local nextText = soonest and ("  |cff66ccff(next in %s)|r"):format(Clock(soonest)) or ""
+        wayText:SetText(("On its way: about %s from %d sale%s%s%s"):format(Money(way), n, n == 1 and "" or "s", more, nextText))
     else
         wayText:SetText("|cff9d9d9dNo sale mail on its way.|r")
     end
@@ -566,6 +602,32 @@ local function ScanMail()
     if fresh > 0 then Popup() else Refresh() end
 end
 
+-- The hour's wait --------------------------------------------------------------------------
+
+-- Once a second: keep the countdowns moving, and say in chat when a sale's mail is due.
+local function Tick()
+    if not DB then return end
+    local due, gold = {}, 0
+    for _, s in ipairs(DB.sales) do
+        if s.pending and not s.dueSaid and DueIn(s) <= 0 then
+            s.dueSaid = true
+            due[#due + 1] = s
+            gold = gold + Net(s.price)
+        end
+    end
+    if #due > 0 and DB.opts.remind then
+        if #due == 1 then
+            local s = due[1]
+            Say(("the gold for %s%s (%s) should be in your mailbox now."):format(s.link or s.name,
+                (s.count or 1) > 1 and (" x" .. s.count) or "", s.price and Money(Net(s.price)) or "price in mail"))
+        else
+            Say(("the gold for %d sales (about %s) should be in your mailbox now."):format(#due, Money(gold)))
+        end
+        if PlaySound and SOUNDKIT and SOUNDKIT.TELL_MESSAGE then pcall(PlaySound, SOUNDKIT.TELL_MESSAGE) end
+    end
+    Refresh()
+end
+
 -- Events -----------------------------------------------------------------------------------
 
 local ev = CreateFrame("Frame")
@@ -632,6 +694,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
             hooked.PostAuction = Hook(_G, "PostAuction", OnPostClassic)
             hooked.StartAuction = Hook(_G, "StartAuction", OnPostClassic)
         end
+        if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(1, function() pcall(Tick) end) end
         return
     end
     local h = handlers[event]
@@ -664,13 +727,17 @@ SlashCmdList.STRYGUARDLEDGER = function(msg)
     if msg == "popup" or msg == "popup on" or msg == "popup off" then
         if msg == "popup" then DB.opts.popup = not DB.opts.popup else DB.opts.popup = msg == "popup on" end
         Say("pop up on a sale: " .. (DB.opts.popup and "on" or "off"))
+    elseif msg == "remind" or msg == "remind on" or msg == "remind off" then
+        if msg == "remind" then DB.opts.remind = not DB.opts.remind else DB.opts.remind = msg == "remind on" end
+        Say("say in chat when sale mail is due: " .. (DB.opts.remind and "on" or "off"))
     elseif msg == "clear" then
         wipe(DB.sales)
         Say("sales log cleared.")
         Refresh()
     elseif msg == "test" then
-        AddSale({ name = "Linen Cloth", count = 20, price = 4250, t = time(), pending = true, test = true })
-        Say("added a pretend sale. /ledger clear removes it.")
+        -- Sold 59 minutes ago, so its mail comes due in a minute.
+        AddSale({ name = "Linen Cloth", count = 20, price = 4250, t = time() - DELAY + 60, pending = true, test = true })
+        Say("added a pretend sale, its mail due in a minute. /ledger clear removes it.")
         Popup()
     elseif msg == "status" then
         Status()
@@ -678,7 +745,7 @@ SlashCmdList.STRYGUARDLEDGER = function(msg)
         DB.opts.trace = not DB.opts.trace
         Say("trace " .. (DB.opts.trace and "on: auction and mail events print here." or "off."))
     elseif msg == "help" then
-        Say("/ledger opens the window.  /ledger popup on|off  /ledger clear  /ledger test  /ledger status  /ledger trace")
+        Say("/ledger opens the window.  /ledger popup on|off  /ledger remind on|off  /ledger clear  /ledger test  /ledger status  /ledger trace")
     else
         Build()
         f:SetShown(not f:IsShown())

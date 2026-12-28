@@ -12,10 +12,13 @@ Copy this `StryguardLedger` folder into
 
 - When an auction sells, the window pops up (after combat, if you're fighting) with the item and its price.
 - `/ledger` (or `/ahsold`) opens and closes it. `/ledger popup off` stops it popping up.
-  `/ledger clear` empties the log. `/ledger test` adds a pretend sale to see how it looks.
+  `/ledger clear` empties the log. `/ledger test` adds a pretend sale, its mail due in a minute, to see how it looks.
 - `/ledger status` says what the ledger can see (which auction house, which events, last mailbox count).
   `/ledger trace` prints every auction notice and mailbox count to chat, for tracking down problems.
-- Hover a sale for the item tooltip, the buyer and what you'll get in the mail.
+- Each sale whose mail is still on its way shows a countdown from 60:00, the hour the sale mail takes,
+  and turns to **due** when it should be in your mailbox. The bottom line says when the next one comes,
+  and the ledger says so in chat (with a soft chime) when a sale's gold is due. `/ledger remind off` turns the chat line off.
+- Hover a sale for the item tooltip, the buyer, what you'll get in the mail and the time its mail is due.
 
 ## How it knows the price
 
