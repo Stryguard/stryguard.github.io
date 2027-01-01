@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="STRYGUARDRAIDWATCH_TOGGLE" header="STRYGUARDRAIDWATCH" category="ADDONS">StryguardRaidWatch_Toggle()</Binding>
+	<Binding name="STRYGUARDRAIDWATCH_WINDOW" category="ADDONS">StryguardRaidWatch_Window()</Binding>
+	<Binding name="STRYGUARDRAIDWATCH_SEARCH" category="ADDONS">StryguardRaidWatch_Search()</Binding>
+</Bindings>

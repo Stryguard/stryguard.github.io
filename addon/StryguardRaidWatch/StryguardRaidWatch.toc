@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Stryguard Raid Watch
+## Notes: Watches the group finder's Raids and chat while you level an alt, and tells you when a raid group is forming. /raidwatch
+## Author: Stryguard
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_Head_Dragon_01
+## SavedVariables: StryguardRaidWatchDB
+## AddonCompartmentFunc: StryguardRaidWatch_Compartment
+
+RaidWatch.lua
