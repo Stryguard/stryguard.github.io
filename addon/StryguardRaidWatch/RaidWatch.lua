@@ -22,14 +22,14 @@ local REALERT = 30 * 60       -- a group gone this long and back alerts again
 local CHAT_KEEP = 15 * 60     -- chat posts stay in the list this long
 local SEARCH_TIMEOUT = 15
 local ROWS = 8
-local ROW_H = 36
+local ROW_H = 40
 
 -- Raids on Forever, for the chat watch before the group finder has loaded, and short names
 -- people use in chat. Patterns, lower case.
 local KNOWN = {
-    { name = "Onyxia's Lair", words = { "onyxia", "%f[%a]ony%f[%A]" } },
-    { name = "The Barrow Deeps", words = { "barrow" } },
-    { name = "Hyjal Summit", words = { "hyjal" } },
+    { name = "Onyxia's Lair", words = { "onyxia", "%f[%a]ony%f[%A]" }, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
+    { name = "The Barrow Deeps", words = { "barrow" }, icon = "Interface\\Icons\\Spell_Shadow_RaiseDead" },
+    { name = "Hyjal Summit", words = { "hyjal" }, icon = "Interface\\Icons\\Achievement_Boss_Archimonde" },
 }
 -- Words that make a chat post a group looking for people, not a player looking for a group.
 local LFM = {
@@ -39,13 +39,12 @@ local LFM = {
     "/w%s+me", "w/%s*me", "%f[%a]pst%f[%A]", "%f[%a]whisper%f[%A]", "spots?%s+left", "%f[%a]sr%f[%A]",
 }
 
-local f, rows, statusText, emptyText, onButton, searchButton
+local f, rows, statusText, emptyText, onButton, searchButton, card
 local groups, chatHits = {}, {}
 local seen, hidden, asked = {}, {}, {}
 local searching, searchAt, mine = false, 0, false
 local nextSearch, lastForeign = 0, -math.huge
 local blocked = false
-local popupLater = false
 local lastSearchNote = nil
 
 -- Helpers ----------------------------------------------------------------------------------
@@ -97,7 +96,7 @@ local DEFAULTS = {
     chat = true,      -- watch chat too
     solo = false,     -- alert for one-person listings that don't say LFM
     sound = true,
-    popup = true,     -- open the window on an alert
+    popup = true,     -- show the alert card
     flash = true,     -- flash the game's taskbar icon
     warn = true,      -- big raid-warning text on screen
     inRaid = false,   -- keep watching while you're in a raid
@@ -187,19 +186,145 @@ local function Paused()
     return nil
 end
 
--- The window -------------------------------------------------------------------------------
+-- Looks ------------------------------------------------------------------------------------
 
-local Refresh, Search, SetOn
+local Refresh, RefreshCard, Search, SetOn
 
-local function RoleText(g)
-    if not g.tank then return "" end
-    return ("|cff8fb3ff%d|r |cff7fff7f%d|r |cffff8080%d|r"):format(g.tank or 0, g.heal or 0, g.dps or 0)
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
+local DEFAULT_ICON = "Interface\\Icons\\INV_Misc_GroupNeedMore"
+local CARD_TIME = 40     -- seconds the alert card stays up; hovering it holds it there
+
+local ROLES = {
+    { key = "tank", atlas = "roleicon-tiny-tank", color = "ff8fb3ff" },
+    { key = "heal", atlas = "roleicon-tiny-healer", color = "ff7fff7f" },
+    { key = "dps", atlas = "roleicon-tiny-dps", color = "ffff8080" },
+}
+
+local function RaidIcon(name)
+    for _, k in ipairs(KNOWN) do
+        if k.name == name and k.icon then return k.icon end
+    end
+    return DEFAULT_ICON
 end
 
-local function GroupTip(row)
-    local g = row.group
+-- Tank, healer and damage counts, each after its little role icon.
+local function RoleText(g, size)
+    if not g.tank then return "" end
+    local parts = {}
+    for _, r in ipairs(ROLES) do
+        parts[#parts + 1] = ("|A:%s:%d:%d|a|c%s%d|r"):format(r.atlas, size, size, r.color, g[r.key] or 0)
+    end
+    return table.concat(parts, "  ")
+end
+
+local function AgeOf(g)
+    local secs = g.chat and (GetTime() - g.at) or ((g.age or 0) + GetTime() - g.at)
+    return secs < 60 and "just now" or (Ago(secs) .. " ago")
+end
+
+local function LeaderText(g, long)
+    if not g.leader then return "" end
+    local who = ("|c%s%s|r"):format(ClassColor(g.leaderFile), Short(g.leader))
+    if long and g.leaderLevel then
+        who = who .. ("  |cff9d9d9d%d %s|r"):format(g.leaderLevel, g.leaderClass or "")
+    end
+    return who
+end
+
+local function BossText(g)
+    local n = g.bosses and #g.bosses or 0
+    if n == 0 then return "" end
+    return ("|cffff6a50%d boss%s down|r"):format(n, n == 1 and "" or "es")
+end
+
+local function NoteText(g)
+    return ((g.comment or ""):gsub("|", "||"))
+end
+
+-- A dark panel with a thin bronze edge.
+local function Panel(frame)
+    frame:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    frame:SetBackdropColor(0.055, 0.045, 0.035, 0.96)
+    frame:SetBackdropBorderColor(0.45, 0.36, 0.18, 1)
+end
+
+-- A wash of colour across the top of a panel, fading downwards.
+local function Band(parent, h, r, g, b, a)
+    local t = parent:CreateTexture(nil, "BORDER")
+    t:SetPoint("TOPLEFT", 1, -1)
+    t:SetPoint("TOPRIGHT", -1, -1)
+    t:SetHeight(h)
+    t:SetTexture(WHITE)
+    local faded = CreateColor and pcall(t.SetGradient, t, "VERTICAL", CreateColor(r, g, b, 0), CreateColor(r, g, b, a))
+    if not faded then t:SetVertexColor(r, g, b, a * 0.5) end
+    return t
+end
+
+local function Line(parent, layer)
+    local t = parent:CreateTexture(nil, layer or "ARTWORK")
+    t:SetHeight(1)
+    t:SetColorTexture(0.45, 0.36, 0.18, 0.6)
+    return t
+end
+
+local function Text(parent, font, r, g, b)
+    local fs = parent:CreateFontString(nil, "OVERLAY", font)
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(false)
+    if r then fs:SetTextColor(r, g, b) end
+    return fs
+end
+
+-- An icon with a thin gold frame.
+local function Icon(parent, size)
+    local edge = parent:CreateTexture(nil, "ARTWORK")
+    edge:SetSize(size + 2, size + 2)
+    edge:SetColorTexture(0.6, 0.48, 0.22, 1)
+    local t = parent:CreateTexture(nil, "OVERLAY")
+    t:SetSize(size, size)
+    t:SetPoint("CENTER", edge, "CENTER")
+    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    t.edge = edge
+    return t
+end
+
+-- How full the raid is: a bar with "17 / 40" on it.
+local function FillBar(parent, w, h)
+    local bar = CreateFrame("StatusBar", nil, parent)
+    bar:SetSize(w, h)
+    bar:SetStatusBarTexture(BAR)
+    bar:SetStatusBarColor(0.8, 0.56, 0.16)
+    local back = bar:CreateTexture(nil, "BACKGROUND")
+    back:SetPoint("TOPLEFT", -1, 1)
+    back:SetPoint("BOTTOMRIGHT", 1, -1)
+    back:SetColorTexture(0, 0, 0, 0.75)
+    bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    bar.text:SetPoint("CENTER", 0, 0)
+    return bar
+end
+
+local function SetFill(bar, g)
+    local max = (g.max and g.max > 0) and g.max or math.max(g.members or 1, 1)
+    bar:SetMinMaxValues(0, max)
+    bar:SetValue(math.min(g.members or 0, max))
+    bar.text:SetText((g.max and g.max > 0) and ("%d / %d"):format(g.members, g.max) or tostring(g.members))
+end
+
+local function SmallButton(parent, text, w, h)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(w, h or 20)
+    b:SetText(text)
+    local fs = b:GetFontString()
+    if fs then fs:SetFontObject("GameFontHighlightSmall") end
+    return b
+end
+
+-- The tooltip for a group, on a window row or the alert card.
+local function GroupTip(owner)
+    local g = owner.group
     if not g then return end
-    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:SetOwner(owner, owner.tipAnchor or "ANCHOR_RIGHT")
     GameTooltip:AddLine(g.raid, 1, 0.82, 0)
     if g.chat then
         GameTooltip:AddLine(("Said in %s %s ago"):format(g.channel or "chat", Ago(GetTime() - g.at)), 0.6, 0.6, 0.6)
@@ -234,6 +359,10 @@ local function GroupTip(row)
     if asked[g.key] then GameTooltip:AddLine(" ") GameTooltip:AddLine("You asked this group to join.", 0.4, 1, 0.4) end
     GameTooltip:Show()
 end
+
+local function HideTip() GameTooltip:Hide() end
+
+-- Asking ------------------------------------------------------------------------------------
 
 -- The whisper for Ask: who you'd bring, filled in from the characters you've logged in on.
 local function Fill(text, g)
@@ -270,19 +399,62 @@ local function OpenWhisper(name)
     elseif ChatFrame_SendTell then ChatFrame_SendTell(name) end
 end
 
-local function SmallButton(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 18)
-    b:SetText(text)
-    local fs = b:GetFontString()
-    if fs then fs:SetFontObject("GameFontHighlightSmall") end
-    return b
+local function AskGroup(g)
+    if not g or not g.leader then return end
+    local text = AskText(g)
+    if g.test then
+        asked[g.key] = true
+        Say(("that's the test group, so nothing was sent. Ask would whisper: \"%s\""):format(text))
+    elseif Whisper(g.leader, text) then
+        asked[g.key] = true
+        Say(("asked %s: \"%s\""):format(Short(g.leader), text))
+    else
+        OpenWhisper(g.leader)
+    end
+    Refresh()
+    RefreshCard()
+end
+
+local function AskTip(self)
+    local g = self.group or self:GetParent().group
+    if not g then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Whispers " .. (Short(g.leader) or "the leader") .. ":", 1, 0.82, 0)
+    GameTooltip:AddLine(AskText(g), 1, 1, 1, true)
+    GameTooltip:AddLine("/raidwatch msg changes it, /raidwatch main sets your main.", 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+end
+
+local function SetAsk(b, g, label)
+    b:SetShown(g.leader ~= nil)
+    if asked[g.key] then
+        b:SetText("|cff60ff60Asked|r")
+        b:Disable()
+    else
+        b:SetText(label)
+        b:Enable()
+    end
+end
+
+-- The window -------------------------------------------------------------------------------
+
+local WIN_W = 480
+local TOP_H = 58     -- header and status line, above the rows
+
+local function PillState()
+    local why = Paused()
+    if not DB.opts.on then return 1, 0.3, 0.3, "Alerts off" end
+    if DB.opts.muteUntil and time() < DB.opts.muteUntil then
+        return 1, 0.8, 0.2, "Snoozed " .. Ago(DB.opts.muteUntil - time())
+    end
+    if why then return 0.6, 0.6, 0.6, "Paused" end
+    return 0.3, 1, 0.3, "Watching"
 end
 
 local function Build()
     if f then return end
     f = CreateFrame("Frame", "StryguardRaidWatchFrame", UIParent, "BackdropTemplate")
-    f:SetSize(440, 92 + ROWS * ROW_H)
+    f:SetSize(WIN_W, TOP_H + ROWS * ROW_H + 34)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
@@ -294,106 +466,131 @@ local function Build()
         local p, _, rp, x, y = self:GetPoint()
         DB.opts.pos = { p, rp, x, y }
     end)
-    f:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 },
-    })
-    f:SetBackdropColor(0.07, 0.06, 0.05, 0.94)
-    f:SetBackdropBorderColor(0.55, 0.45, 0.25, 1)
+    Panel(f)
+    Band(f, 34, 0.7, 0.45, 0.12, 0.3)
     local pos = DB.opts.pos
     if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("TOP", 0, -140) end
     tinsert(UISpecialFrames, "StryguardRaidWatchFrame")
 
-    local icon = f:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(18, 18)
-    icon:SetPoint("TOPLEFT", 10, -8)
+    local icon = Icon(f, 20)
+    icon.edge:SetPoint("TOPLEFT", 10, -7)
     icon:SetTexture("Interface\\Icons\\INV_Misc_Head_Dragon_01")
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    local title = Text(f, "GameFontNormalLarge")
+    title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
     title:SetText("Raid Watch")
 
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
+    close:SetPoint("TOPRIGHT", 0, 0)
 
-    onButton = SmallButton(f, "", 84)
+    -- Alerts on/off: a dot and a word, click to flip.
+    onButton = CreateFrame("Button", nil, f, "BackdropTemplate")
+    onButton:SetSize(104, 20)
     onButton:SetPoint("TOPRIGHT", -30, -8)
+    onButton:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    onButton:SetBackdropColor(0, 0, 0, 0.45)
+    onButton:SetBackdropBorderColor(0.45, 0.36, 0.18, 1)
+    onButton.dot = onButton:CreateTexture(nil, "OVERLAY")
+    onButton.dot:SetSize(8, 8)
+    onButton.dot:SetPoint("LEFT", 8, 0)
+    onButton.dot:SetTexture(WHITE)
+    onButton.label = Text(onButton, "GameFontHighlightSmall")
+    onButton.label:SetPoint("LEFT", onButton.dot, "RIGHT", 6, 0)
     onButton:SetScript("OnClick", function() SetOn(not DB.opts.on) end)
-    searchButton = SmallButton(f, "Search now", 84)
-    searchButton:SetPoint("RIGHT", onButton, "LEFT", -4, 0)
+    onButton:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(1, 0.82, 0, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(DB.opts.on and "Click to turn alerts off" or "Click to turn alerts on", 1, 1, 1)
+        GameTooltip:AddLine("/raidwatch off 30 snoozes for 30 minutes.", 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    onButton:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0.45, 0.36, 0.18, 1) HideTip() end)
+
+    searchButton = SmallButton(f, "Search now", 86)
+    searchButton:SetPoint("RIGHT", onButton, "LEFT", -6, 0)
     searchButton:SetScript("OnClick", function() Search(true) end)
 
-    statusText = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    statusText:SetPoint("TOPLEFT", 10, -32)
-    statusText:SetWidth(420)
-    statusText:SetJustifyH("LEFT")
+    statusText = Text(f, "GameFontDisableSmall")
+    statusText:SetPoint("TOPLEFT", 12, -40)
+    statusText:SetWidth(WIN_W - 24)
 
     rows = {}
     for i = 1, ROWS do
         local r = CreateFrame("Frame", nil, f)
-        r:SetSize(420, ROW_H)
-        r:SetPoint("TOPLEFT", 10, -50 - (i - 1) * ROW_H)
+        r:SetSize(WIN_W - 16, ROW_H)
+        r:SetPoint("TOPLEFT", 8, -TOP_H - (i - 1) * ROW_H)
         r:EnableMouse(true)
-        r:SetScript("OnEnter", GroupTip)
-        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r:SetScript("OnEnter", function(self) self.glow:Show() GroupTip(self) end)
+        r:SetScript("OnLeave", function(self) self.glow:Hide() HideTip() end)
 
-        r.hide = SmallButton(r, "x", 20)
-        r.hide:SetPoint("TOPRIGHT", 0, -2)
-        r.whisper = SmallButton(r, "Whisper", 58)
-        r.whisper:SetPoint("RIGHT", r.hide, "LEFT", -2, 0)
-        r.ask = SmallButton(r, "Ask", 40)
-        r.ask:SetPoint("RIGHT", r.whisper, "LEFT", -2, 0)
-        r.ask:SetScript("OnClick", function(self)
-            local g = self:GetParent().group
-            if not g then return end
-            local text = AskText(g)
-            if Whisper(g.leader, text) then
-                asked[g.key] = true
-                Say(("asked %s: \"%s\""):format(Short(g.leader), text))
-            else
-                OpenWhisper(g.leader)
-            end
-            Refresh()
-        end)
-        r.ask:SetScript("OnEnter", function(self)
-            local g = self:GetParent().group
-            if not g then return end
+        local stripe = r:CreateTexture(nil, "BACKGROUND")
+        stripe:SetAllPoints()
+        stripe:SetColorTexture(1, 0.9, 0.7, i % 2 == 1 and 0.035 or 0)
+        r.glow = r:CreateTexture(nil, "BORDER")
+        r.glow:SetAllPoints()
+        r.glow:SetColorTexture(1, 0.82, 0.3, 0.08)
+        r.glow:Hide()
+
+        r.icon = Icon(r, 28)
+        r.icon.edge:SetPoint("LEFT", 6, 0)
+
+        r.hide = CreateFrame("Button", nil, r)
+        r.hide:SetSize(14, 14)
+        r.hide:SetPoint("RIGHT", -6, 0)
+        r.hide:SetNormalTexture("Interface\\Buttons\\UI-StopButton")
+        r.hide:SetAlpha(0.55)
+        r.hide:SetScript("OnEnter", function(self)
+            self:SetAlpha(1)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine("Whisper the leader:", 1, 0.82, 0)
-            GameTooltip:AddLine(AskText(g), 1, 1, 1, true)
-            GameTooltip:AddLine("/raidwatch msg changes it, /raidwatch main sets your main.", 0.6, 0.6, 0.6, true)
+            GameTooltip:AddLine("Hide this group", 1, 1, 1)
             GameTooltip:Show()
         end)
-        r.ask:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        r.whisper:SetScript("OnClick", function(self)
-            local g = self:GetParent().group
-            if g then OpenWhisper(g.leader) end
-        end)
+        r.hide:SetScript("OnLeave", function(self) self:SetAlpha(0.55) HideTip() end)
         r.hide:SetScript("OnClick", function(self)
             local g = self:GetParent().group
             if g then hidden[g.key] = true Refresh() end
         end)
+        r.whisper = SmallButton(r, "Whisper", 58)
+        r.whisper:SetPoint("RIGHT", r.hide, "LEFT", -6, 0)
+        r.whisper:SetScript("OnClick", function(self)
+            local g = self:GetParent().group
+            if g then OpenWhisper(g.leader) end
+        end)
+        r.ask = SmallButton(r, "Ask", 50)
+        r.ask:SetPoint("RIGHT", r.whisper, "LEFT", -3, 0)
+        r.ask:SetScript("OnClick", function(self) AskGroup(self:GetParent().group) end)
+        r.ask:SetScript("OnEnter", AskTip)
+        r.ask:SetScript("OnLeave", HideTip)
 
-        r.top = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        r.top:SetPoint("TOPLEFT", 0, -3)
-        r.top:SetPoint("RIGHT", r.ask, "LEFT", -6, 0)
-        r.top:SetJustifyH("LEFT")
-        r.top:SetWordWrap(false)
-        r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        r.sub:SetPoint("TOPLEFT", r.top, "BOTTOMLEFT", 0, -3)
-        r.sub:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-        r.sub:SetJustifyH("LEFT")
-        r.sub:SetWordWrap(false)
+        r.bar = FillBar(r, 86, 12)
+        r.bar:SetPoint("TOPRIGHT", r.ask, "TOPLEFT", -12, 5)
+        r.roles = Text(r, "GameFontHighlightSmall")
+        r.roles:SetPoint("TOP", r.bar, "BOTTOM", 0, -4)
+        r.roles:SetJustifyH("CENTER")
+
+        r.top = Text(r, "GameFontNormal")
+        r.top:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, 0)
+        r.top:SetPoint("RIGHT", r.bar, "LEFT", -10, 0)
+        r.sub = Text(r, "GameFontHighlightSmall", 0.72, 0.68, 0.6)
+        r.sub:SetPoint("TOPLEFT", r.top, "BOTTOMLEFT", 0, -4)
+        r.sub:SetPoint("RIGHT", r.bar, "LEFT", -10, 0)
         rows[i] = r
     end
-    emptyText = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    emptyText:SetPoint("TOP", 0, -80)
-    emptyText:SetWidth(400)
 
-    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("BOTTOMLEFT", 10, 10)
-    hint:SetWidth(420)
-    hint:SetJustifyH("LEFT")
-    hint:SetText("Hover a group for its classes, bosses and note.  /raidwatch help for settings.")
+    emptyText = Text(f, "GameFontDisable")
+    emptyText:SetPoint("TOP", 0, -TOP_H - 2 * ROW_H)
+    emptyText:SetWidth(WIN_W - 60)
+    emptyText:SetJustifyH("CENTER")
+    emptyText:SetWordWrap(true)
+
+    local rule = Line(f)
+    rule:SetPoint("BOTTOMLEFT", 8, 30)
+    rule:SetPoint("BOTTOMRIGHT", -8, 30)
+    local hint = Text(f, "GameFontDisableSmall")
+    hint:SetPoint("BOTTOMLEFT", 12, 11)
+    hint:SetText("Hover a group for classes, bosses and note.   /raidwatch help for settings")
+    f.count = Text(f, "GameFontDisableSmall")
+    f.count:SetPoint("BOTTOMRIGHT", -12, 11)
+    f.count:SetJustifyH("RIGHT")
 
     f:SetScript("OnShow", function() Refresh() end)
     f:Hide()
@@ -434,45 +631,192 @@ end
 
 function Refresh()
     if not f or not f:IsShown() then return end
-    onButton:SetText(DB.opts.on and "|cff40ff40Alerts: on|r" or "|cffff6060Alerts: off|r")
+    local r, g, b, word = PillState()
+    onButton.dot:SetVertexColor(r, g, b)
+    onButton.label:SetText(word)
     statusText:SetText(StatusLine())
     local list = Shown()
-    for i, r in ipairs(rows) do
-        local g = list[i]
-        r.group = g
-        if g then
-            local size = g.chat and "|cffaaaaaa(chat)|r"
-                or (g.max and g.max > 0 and ("%d/%d"):format(g.members, g.max) or tostring(g.members))
-            local bosses = g.bosses and #g.bosses > 0 and ("  |cffff5050%d boss%s down|r"):format(#g.bosses, #g.bosses == 1 and "" or "es") or ""
-            local mark = asked[g.key] and "  |cff40ff40asked|r" or ""
-            local dim = g.wanted and "" or "|cff9d9d9d"
-            r.top:SetText(("%s|cffffd100%s|r  %s  %s%s%s"):format(dim, g.raid, size, RoleText(g), bosses, mark))
-            local who = g.leader and ("|c%s%s|r"):format(ClassColor(g.leaderFile), Short(g.leader)) or "?"
-            local age = g.chat and Ago(GetTime() - g.at) or Ago((g.age or 0) + GetTime() - g.at)
-            local note = g.comment ~= "" and (": " .. g.comment:gsub("|", "||")) or ""
-            r.sub:SetText(("%s ago  %s%s"):format(age, who, note))
-            r.ask:SetShown(g.leader ~= nil)
-            r.whisper:SetShown(g.leader ~= nil)
-            r:Show()
+    for i, row in ipairs(rows) do
+        local grp = list[i]
+        row.group = grp
+        if grp then
+            row.icon:SetTexture(RaidIcon(grp.raid))
+            local tags = {}
+            if grp.chat then tags[#tags + 1] = "|cff9d9d9dchat|r" end
+            if BossText(grp) ~= "" then tags[#tags + 1] = BossText(grp) end
+            if asked[grp.key] then tags[#tags + 1] = "|cff60ff60asked|r" end
+            row.top:SetText(grp.raid .. (#tags > 0 and ("   " .. table.concat(tags, "  ")) or ""))
+            local note = NoteText(grp)
+            local bits = { AgeOf(grp) }
+            if grp.leader then table.insert(bits, 1, LeaderText(grp)) end
+            if note ~= "" then bits[#bits + 1] = "|cffd9ccb0\"" .. note .. "\"|r" end
+            row.sub:SetText(table.concat(bits, "  |cff5a5040·|r  "))
+            if grp.chat then
+                row.bar:Hide()
+                row.roles:SetText("|cff9d9d9d" .. (grp.channel or "chat") .. "|r")
+            else
+                row.bar:Show()
+                SetFill(row.bar, grp)
+                row.roles:SetText(RoleText(grp, 11))
+            end
+            SetAsk(row.ask, grp, "Ask")
+            row.whisper:SetShown(grp.leader ~= nil)
+            row:SetAlpha(grp.wanted and 1 or 0.5)
+            row:Show()
         else
-            r:Hide()
+            row:Hide()
         end
     end
     emptyText:SetShown(#list == 0)
-    emptyText:SetText(Paused() and "Turn alerts on to watch for raids." or "No raid groups seen yet. They'll show up here.")
+    emptyText:SetText(Paused() and "Turn alerts on to watch for raids."
+        or "No raid groups seen yet.\nThey'll show up here, and an alert pops up when one forms.")
+    f.count:SetText(#list == 0 and "" or ("%d group%s"):format(#list, #list == 1 and "" or "s"))
 end
 
 local function ShowWindow()
-    if InCombatLockdown() then popupLater = true return end
     Build()
     f:Show()
     Refresh()
+end
+
+-- The alert card ----------------------------------------------------------------------------
+-- Pops up at the top of the screen when a group forms: what, how full, who leads, their note,
+-- and buttons to ask or whisper. Fades after CARD_TIME unless the mouse is on it.
+
+local function BuildCard()
+    if card then return end
+    card = CreateFrame("Frame", "StryguardRaidWatchAlert", UIParent, "BackdropTemplate")
+    card:SetSize(370, 150)
+    card:SetFrameStrata("HIGH")
+    card:SetClampedToScreen(true)
+    card:SetMovable(true)
+    card:EnableMouse(true)
+    card:RegisterForDrag("LeftButton")
+    card:SetScript("OnDragStart", card.StartMoving)
+    card:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local p, _, rp, x, y = self:GetPoint()
+        DB.opts.cardPos = { p, rp, x, y }
+    end)
+    Panel(card)
+    card:SetBackdropBorderColor(0.75, 0.58, 0.25, 1)
+    Band(card, 46, 0.85, 0.52, 0.12, 0.4)
+    local pos = DB.opts.cardPos
+    if pos then card:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else card:SetPoint("TOP", 0, -96) end
+
+    local stripe = card:CreateTexture(nil, "ARTWORK")
+    stripe:SetPoint("TOPLEFT", 1, -1)
+    stripe:SetPoint("BOTTOMLEFT", 1, 1)
+    stripe:SetWidth(3)
+    stripe:SetColorTexture(1, 0.7, 0.15, 1)
+
+    card.kicker = Text(card, "GameFontNormalSmall", 1, 0.66, 0.2)
+    card.kicker:SetPoint("TOPLEFT", 14, -9)
+    card.age = Text(card, "GameFontDisableSmall")
+    card.age:SetPoint("TOPRIGHT", -30, -9)
+    card.age:SetJustifyH("RIGHT")
+    local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", -1, -1)
+    close:SetScript("OnClick", function() card:Hide() end)
+
+    card.icon = Icon(card, 42)
+    card.icon.edge:SetPoint("TOPLEFT", 14, -28)
+    card.name = Text(card, "GameFontNormalLarge")
+    card.name:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 11, 1)
+    card.name:SetPoint("RIGHT", -14, 0)
+    card.who = Text(card, "GameFontHighlightSmall")
+    card.who:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
+    card.who:SetPoint("RIGHT", -14, 0)
+    card.bar = FillBar(card, 120, 12)
+    card.bar:SetPoint("BOTTOMLEFT", card.icon, "BOTTOMRIGHT", 12, 1)
+    card.roles = Text(card, "GameFontHighlightSmall")
+    card.roles:SetPoint("LEFT", card.bar, "RIGHT", 12, 0)
+    card.where = Text(card, "GameFontDisableSmall")
+    card.where:SetPoint("BOTTOMLEFT", card.icon, "BOTTOMRIGHT", 11, 1)
+
+    card.note = Text(card, "GameFontHighlightSmall", 0.85, 0.8, 0.69)
+    card.note:SetPoint("TOPLEFT", 16, -80)
+    card.note:SetPoint("RIGHT", -16, 0)
+    card.note:SetWordWrap(true)
+    if card.note.SetMaxLines then card.note:SetMaxLines(2) end
+
+    card.ask = SmallButton(card, "Ask to join", 104, 22)
+    card.ask:SetPoint("BOTTOMLEFT", 14, 12)
+    card.ask:SetScript("OnClick", function() AskGroup(card.group) end)
+    card.ask:SetScript("OnEnter", AskTip)
+    card.ask:SetScript("OnLeave", HideTip)
+    card.ask.group = nil
+    card.whisper = SmallButton(card, "Whisper", 76, 22)
+    card.whisper:SetPoint("LEFT", card.ask, "RIGHT", 4, 0)
+    card.whisper:SetScript("OnClick", function() if card.group then OpenWhisper(card.group.leader) end end)
+    card.more = SmallButton(card, "All groups", 96, 22)
+    card.more:SetPoint("BOTTOMRIGHT", -14, 12)
+    card.more:SetScript("OnClick", function() card:Hide() ShowWindow() end)
+
+    -- Time left: a thin line along the bottom that runs down.
+    card.timer = card:CreateTexture(nil, "OVERLAY")
+    card.timer:SetPoint("BOTTOMLEFT", 1, 1)
+    card.timer:SetHeight(2)
+    card.timer:SetColorTexture(1, 0.7, 0.15, 0.8)
+
+    card.tipAnchor = "ANCHOR_BOTTOM"
+    card:SetScript("OnEnter", GroupTip)
+    card:SetScript("OnLeave", HideTip)
+    card:SetScript("OnUpdate", function(self, elapsed)
+        self.t = (self.t or 0) + elapsed
+        if self:IsMouseOver() then self.left = CARD_TIME else self.left = (self.left or CARD_TIME) - elapsed end
+        if self.left <= 0 then self:Hide() return end
+        self:SetAlpha(math.min(1, self.t / 0.25, self.left / 0.8))
+        self.timer:SetWidth(math.max(1, (self:GetWidth() - 2) * self.left / CARD_TIME))
+    end)
+    card:Hide()
+end
+
+function RefreshCard()
+    if not card or not card:IsShown() or not card.group then return end
+    local g = card.group
+    card.age:SetText(g.chat and AgeOf(g) or ("listed " .. AgeOf(g)))
+    SetAsk(card.ask, g, "Ask to join")
+    card.ask.group = g
+end
+
+local function ShowCard(g, extra)
+    BuildCard()
+    card.group = g
+    card.kicker:SetText(g.chat and "RAID CALL IN CHAT" or "RAID GROUP FORMING")
+    card.icon:SetTexture(RaidIcon(g.raid))
+    card.name:SetText(g.raid)
+    local who = { (g.chat and "Posted by " or "Led by ") .. LeaderText(g, true) }
+    if BossText(g) ~= "" then who[#who + 1] = BossText(g) end
+    card.who:SetText(table.concat(who, "   "))
+    if g.chat then
+        card.bar:Hide()
+        card.roles:SetText("")
+        card.where:SetText("in " .. (g.channel or "chat"))
+        card.where:Show()
+    else
+        card.where:Hide()
+        card.bar:Show()
+        SetFill(card.bar, g)
+        card.roles:SetText(RoleText(g, 12))
+    end
+    local note = NoteText(g)
+    card.note:SetText(note ~= "" and ("\"" .. note .. "\"") or "")
+    card:SetHeight(note ~= "" and 150 or 124)
+    card.whisper:SetShown(g.leader ~= nil)
+    card.more:SetText(extra > 0 and ("+%d more"):format(extra) or "All groups")
+    card.t, card.left = 0, CARD_TIME
+    card:SetAlpha(0)
+    card:Show()
+    RefreshCard()
 end
 
 -- Alerts -----------------------------------------------------------------------------------
 
 local function Alert(fresh)
     if #fresh == 0 or Paused() then return end
+    table.sort(fresh, function(a, b) return (a.members or 0) > (b.members or 0) end)
     local g = fresh[1]
     local text
     if #fresh == 1 then
@@ -493,7 +837,8 @@ local function Alert(fresh)
         pcall(PlaySound, SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK, "Master")
     end
     if DB.opts.flash and FlashClientIcon then pcall(FlashClientIcon) end
-    if DB.opts.popup then ShowWindow() end
+    if DB.opts.popup then ShowCard(g, #fresh - 1) end
+    Refresh()
 end
 
 -- A group counts as new the first time it shows up, and again once it's been gone REALERT.
@@ -736,7 +1081,6 @@ function handlers.CHAT_MSG_CHANNEL(text, sender, _, _, _, _, _, _, base) OnChat(
 function handlers.CHAT_MSG_GUILD(text, sender) OnChat(text, sender, "guild chat") end
 function handlers.PLAYER_REGEN_ENABLED()
     WatchInput()
-    if popupLater then popupLater = false ShowWindow() end
 end
 local function OnBlocked(addon, func)
     if Plain(addon) ~= ADDON then return end
@@ -786,6 +1130,7 @@ local function Tick()
         Say("snooze over: watching for raid groups again.")
     end
     Refresh()
+    RefreshCard()
 end
 C_Timer.NewTicker(1, function() pcall(Tick) end)
 
@@ -873,7 +1218,7 @@ SlashCmdList.STRYGUARDRAIDWATCH = function(input)
     elseif cmd == "chat" then OnOff(word, "chat", "chat watch")
     elseif cmd == "solo" then OnOff(word, "solo", "alert for one-person listings")
     elseif cmd == "sound" then OnOff(word, "sound", "sound")
-    elseif cmd == "popup" then OnOff(word, "popup", "open the window on an alert")
+    elseif cmd == "popup" then OnOff(word, "popup", "alert card")
     elseif cmd == "flash" then OnOff(word, "flash", "flash the taskbar icon")
     elseif cmd == "warn" then OnOff(word, "warn", "raid-warning text")
     elseif cmd == "inraid" then OnOff(word, "inRaid", "keep watching while in a raid")
@@ -882,11 +1227,12 @@ SlashCmdList.STRYGUARDRAIDWATCH = function(input)
         Say("forgot every group seen; they'll alert again.")
         Refresh()
     elseif cmd == "test" then
-        local g = { key = "test|" .. time(), raid = "Onyxia's Lair", max = 40, members = 17, leader = "Old Iron",
+        local g = { key = "test|" .. time(), raid = "Onyxia's Lair", max = 40, members = 17, leader = "Testy Raidleader",
+            leaderFile = "WARRIOR", leaderLevel = 60, leaderClass = "Warrior",
             tank = 2, heal = 4, dps = 11, comment = "LFM Ony, need heals and 1 tank. /w for inv", age = 240,
             at = GetTime(), wanted = true, classes = { WARRIOR = 4, PRIEST = 3, MAGE = 5, ROGUE = 5 }, test = true }
         table.insert(groups, 1, g)
-        if not Paused() then Alert({ g }) else Say("not watching (" .. Paused() .. "); the test group is in the window.") ShowWindow() end
+        if not Paused() then Alert({ g }) else Say("not watching (" .. Paused() .. "); here's the test card anyway.") ShowCard(g, 0) end
     else
         Help()
     end

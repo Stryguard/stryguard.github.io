@@ -2,8 +2,8 @@
 
 For when you're levelling an alt but would hop to your main for a raid. Raid Watch keeps an eye on the
 group finder's **Raids** and on chat while you play, and tells you when a raid group is forming:
-a raid-warning line on screen, a sound, a flash of the game's taskbar icon (if you're tabbed out), a chat
-line, and a small window with the groups.
+an alert card at the top of the screen, a raid-warning line, a sound, a flash of the game's taskbar icon
+(if you're tabbed out) and a chat line.
 
 ## Install
 
@@ -13,7 +13,7 @@ Copy this `StryguardRaidWatch` folder into
 ## Turning it on and off
 
 - `/raidwatch off` stops the alerts, `/raidwatch on` starts them again. `/raidwatch off 30` snoozes for 30 minutes.
-- The **Alerts: on/off** button in the window does the same, and so can a key: Options, Keybindings,
+- The **Watching / Alerts off** button at the top of the window does the same, and so can a key: Options, Keybindings,
   AddOns, "Turn raid alerts on or off".
 - It goes quiet by itself while you're in a raid (`/raidwatch inraid on` to keep it watching).
 - The setting is shared by all your characters.
@@ -37,11 +37,25 @@ alerting from chat and from your own searches.
 
 A group alerts once. It alerts again only if it disappears and comes back half an hour later.
 
+## The alert card
+
+When a group forms, a card fades in at the top of the screen: the raid and its icon, how full it is
+(a bar, "17 / 40"), tanks / healers / damage, the leader (class colour, level and class), bosses already down,
+how long ago it was listed, and the group's note. Chat posts show where they were said instead of the bar.
+
+- **Ask to join** whispers the leader (see Ask below). It turns into "Asked" once sent.
+- **Whisper** opens a whisper to the leader.
+- **All groups** (or "+2 more" when several formed at once) opens the window.
+
+It fades after 40 seconds; while the mouse is on it, it stays. Hover it for the class makeup. Drag it to move
+it; it keeps that spot. `/raidwatch popup off` turns the card off, `/raidwatch warn off` the raid-warning line.
+`/raidwatch test` shows a pretend one (its Ask sends nothing).
+
 ## The window
 
-`/raidwatch` opens it. Each raid group shows the raid, members out of its size, tanks / healers / damage
-(blue / green / red), bosses already down, how long ago it was listed, the leader (in class colour) and its
-note. Hover for the class makeup, the bosses defeated and the whole note. One-person listings that don't say
+`/raidwatch` opens it. Each raid group is a row: the raid's icon and name, bosses already down, the leader
+(in class colour), how long ago it was listed and its note, with a bar of members out of the raid's size and
+tanks / healers / damage under it. Hover for the class makeup, the bosses defeated and the whole note. One-person listings that don't say
 they're forming are greyed out (`/raidwatch solo on` to be alerted for those too).
 
 - **Ask** whispers the leader to ask for a spot. Set your main with `/raidwatch main Old Iron` (log in on it once
@@ -49,7 +63,7 @@ they're forming are greyed out (`/raidwatch solo on` to be alerted for those too
   "Hi! Any room in Onyxia's Lair for Old Iron (60 Warrior, healer)? I'm on an alt right now and can log over."
   Write your own with `/raidwatch msg ...` using %raid% %main% %level% %class% %role%.
 - **Whisper** opens a whisper to the leader so you can type your own.
-- **x** hides that group.
+- The little red **x** hides that group.
 - **Search now** looks straight away.
 
 ## All the commands
